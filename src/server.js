@@ -1,7 +1,7 @@
 import Fastify from "fastify";
 import { readFile } from "node:fs/promises";
 import { pool } from "./db.js";
-import { cookies, hash, token, verifyPassword } from "./security.js";
+import { cookies, hash, token, verifyPassword, hashPassword } from "./security.js";
 import { availableProviders, beginOAuth, finishOAuth } from "./oauth.js";
 import { getBackup, getJournal, importBackup, replaceKind } from "./journal.js";
 
@@ -12,6 +12,8 @@ if (publicUrl.protocol !== "https:" && !["localhost", "127.0.0.1", "::1", "[::1]
 if (!process.env.DATABASE_URL) throw new Error("DATABASE_URL fehlt");
 const secure = publicUrl.protocol === "https:";
 const app = Fastify({ logger: { level: process.env.LOG_LEVEL || "info", redact: ["req.headers.cookie", "req.headers.authorization"] }, bodyLimit: 30000000, trustProxy: process.env.TRUSTED_PROXY || false });
+// Account-link forms carry no fields. Parse their normal browser form content type.
+app.addContentTypeParser("application/x-www-form-urlencoded", { parseAs: "string" }, (_request, body, done) => done(null, body));
 const sessionCookie = (value, maxAge) => `journal_session=${value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${secure ? "; Secure" : ""}`;
 const oauthCookie = (value, maxAge) => `journal_oauth=${value}; Path=/auth/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${secure ? "; Secure" : ""}`;
 
@@ -44,6 +46,7 @@ async function setSession(reply, userId) {
 }
 
 const loginAttempts = new Map();
+const dummyPasswordHash = await hashPassword(token());
 function limited(ip) {
   const now = Date.now();
   for (const [key, value] of loginAttempts) if (value.reset < now) loginAttempts.delete(key);
@@ -70,7 +73,8 @@ app.post("/api/login", async (req, reply) => {
   const username = typeof req.body?.username === "string" ? req.body.username.trim().toLowerCase().slice(0, 254) : "";
   const password = req.body?.password;
   const result = await pool.query("SELECT id,password_hash FROM users WHERE username=$1", [username]);
-  if (!result.rows[0] || !(await verifyPassword(password, result.rows[0].password_hash))) return reply.code(401).send({ error: "Anmeldung fehlgeschlagen" });
+  const valid = await verifyPassword(password, result.rows[0]?.password_hash || dummyPasswordHash);
+  if (!result.rows[0] || !valid) return reply.code(401).send({ error: "Anmeldung fehlgeschlagen" });
   await setSession(reply, result.rows[0].id);
   return { ok: true };
 });

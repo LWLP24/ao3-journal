@@ -1,7 +1,8 @@
 "use strict";
 // Separate storage preserves the existing reading journal, including older backups.
 const WRITING_STORE="juu-writing-journal-v1";
-let writingState={entries:[],goals:{}},writingEditing=null,writingStorageHealthy=true;
+let writingState={entries:window.initialJournal.writing.entries,goals:window.initialJournal.writing.goals},writingEditing=null,writingStorageHealthy=true;
+let writingRevision=window.initialJournal.writing.revision,writingQueue=Promise.resolve(true),writingBlocked=false;
 function validWritingRecord(r){
  if(!r||typeof r!=="object"||!validDate(r.date)||!Number.isSafeInteger(r.words)||r.words<1||r.words>1000000000)return null;
  return {id:clean(r.id,150)||uid(),date:r.date,words:r.words,project:clean(r.project,300),fandom:clean(r.fandom,160),chapter:clean(r.chapter,160),notes:clean(r.notes,3000)};
@@ -13,8 +14,18 @@ function parseWritingBackup(x){
  const entries=x.entries.map(validWritingRecord);if(entries.some(r=>!r))throw Error("Ungültige Schreibeinträge");
  return {entries,goals:writingCleanGoals(x.goals)};
 }
-try{const raw=localStorage.getItem(WRITING_STORE);if(raw){const result=parseWritingBackup(JSON.parse(raw));if(result)writingState=result}}catch{writingStorageHealthy=false}
-function saveWriting(){try{localStorage.setItem(WRITING_STORE,JSON.stringify(writingState));writingStorageHealthy=true;return true}catch{writingStorageHealthy=false;toast("Schreibeinträge konnten nicht lokal gespeichert werden. Bitte lade ein Backup herunter.");return false}}
+function saveWriting(){
+ const snapshot=structuredClone(writingState);
+ writingQueue=writingQueue.then(async()=>{
+  if(writingBlocked)return false;
+  try{
+   const response=await fetch("/api/journal/writing",{method:"PUT",headers:{"content-type":"application/json"},body:JSON.stringify({...snapshot,revision:writingRevision})});
+   if(!response.ok)throw Error(response.status===409?"Schreibdaten wurden auf einem anderen Gerät geändert. Sichere bei Bedarf ein JSON-Backup und lade die Seite neu.":"Speichern fehlgeschlagen. Sichere deine Daten als JSON und lade die Seite neu.");
+   writingRevision=(await response.json()).revision;writingStorageHealthy=true;return true;
+  }catch(error){writingBlocked=true;writingStorageHealthy=false;alert(error.message);return false}
+ });
+ return writingQueue;
+}
 function writingBackup(){return writingState}
 function mergeWritingBackup(x){
  const ids=new Set(writingState.entries.map(r=>r.id));let count=0;
@@ -49,12 +60,12 @@ function renderWriting(){
 }
 function resetWritingForm(){writingEditing=null;$("writing-form").reset();$("writing-date").value=defaultDate();$("writing-form-title").textContent="Schreiben festhalten";$("writing-save").textContent="Schreibsession speichern";$("writing-cancel").classList.add("hidden");$("writing-more").open=false}
 function editWriting(id){const r=writingState.entries.find(x=>x.id===id);if(!r)return;writingEditing=id;for(const [field,key] of Object.entries({"written-input":"words","writing-project":"project","writing-date":"date","writing-fandom":"fandom","writing-chapter":"chapter","writing-notes":"notes"}))$(field).value=r[key]??"";$("writing-more").open=!!(r.fandom||r.chapter||r.notes);$("writing-form-title").textContent="Schreibsession bearbeiten";$("writing-save").textContent="Änderungen speichern";$("writing-cancel").classList.remove("hidden");$("writing-entry-panel").scrollIntoView({behavior:"smooth",block:"start"});$("written-input").focus({preventScroll:true})}
-$("writing-form").addEventListener("submit",e=>{e.preventDefault();const f=Object.fromEntries(new FormData(e.target));f.words=Number(f.words);const r=validWritingRecord({...f,id:writingEditing||uid()});if(!r){toast("Bitte ein gültiges Datum und eine positive ganze Wortanzahl eingeben.");return}if(writingEditing)writingState.entries=writingState.entries.map(x=>x.id===writingEditing?r:x);else writingState.entries.push(r);const ok=saveWriting();selectedYear=Number(r.date.slice(0,4));addYears();resetWritingForm();if(!editing)$("date").value=defaultDate();render();if(ok)toast("Gespeichert! ✎ "+fmt(r.words)+" neue Wörter")});
+$("writing-form").addEventListener("submit",async e=>{e.preventDefault();const f=Object.fromEntries(new FormData(e.target));f.words=Number(f.words);const r=validWritingRecord({...f,id:writingEditing||uid()});if(!r){toast("Bitte ein gültiges Datum und eine positive ganze Wortanzahl eingeben.");return}if(writingEditing)writingState.entries=writingState.entries.map(x=>x.id===writingEditing?r:x);else writingState.entries.push(r);const ok=await saveWriting();selectedYear=Number(r.date.slice(0,4));addYears();resetWritingForm();if(!editing)$("date").value=defaultDate();render();if(ok)toast("Gespeichert! ✎ "+fmt(r.words)+" neue Wörter")});
 $("writing-cancel").addEventListener("click",resetWritingForm);
 $("year").addEventListener("change",()=>{if(!writingEditing)$("writing-date").value=defaultDate()});
 $("writing-search").addEventListener("input",renderWriting);
-$("writing-records").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;if(b.dataset.writingEdit)editWriting(b.dataset.writingEdit);if(b.dataset.writingDelete&&confirm("Diesen Schreibeintrag wirklich löschen?")){writingState.entries=writingState.entries.filter(r=>r.id!==b.dataset.writingDelete);if(writingEditing===b.dataset.writingDelete)resetWritingForm();const ok=saveWriting();render();if(ok)toast("Schreibeintrag gelöscht.")}});
+$("writing-records").addEventListener("click",async e=>{const b=e.target.closest("button");if(!b)return;if(b.dataset.writingEdit)editWriting(b.dataset.writingEdit);if(b.dataset.writingDelete&&confirm("Diesen Schreibeintrag wirklich löschen?")){writingState.entries=writingState.entries.filter(r=>r.id!==b.dataset.writingDelete);if(writingEditing===b.dataset.writingDelete)resetWritingForm();const ok=await saveWriting();render();if(ok)toast("Schreibeintrag gelöscht.")}});
 $("writing-goal-edit").addEventListener("click",()=>{$("writing-goal-input").value=writingGoal();$("writing-goal-dialog").showModal()});
-$("writing-goal-form").addEventListener("submit",e=>{e.preventDefault();const n=Number($("writing-goal-input").value);if(!Number.isSafeInteger(n)||n<1||n>1000000000)return;writingState.goals[selectedYear]=n;const ok=saveWriting();renderWriting();$("writing-goal-dialog").close();if(ok)toast("Schreibziel gespeichert.")});
+$("writing-goal-form").addEventListener("submit",async e=>{e.preventDefault();const n=Number($("writing-goal-input").value);if(!Number.isSafeInteger(n)||n<1||n>1000000000)return;writingState.goals[selectedYear]=n;const ok=await saveWriting();renderWriting();$("writing-goal-dialog").close();if(ok)toast("Schreibziel gespeichert.")});
 $("writing-csv-export").addEventListener("click",()=>{const cols=["Datum","Projekt","Geschriebene Wörter","Fandom","Kapitel / Szene","Notiz"];const rows=[...writingAnnual()].sort((a,b)=>b.date.localeCompare(a.date)).map(r=>[r.date,r.project,r.words,r.fandom,r.chapter,r.notes]);download("\ufeff"+[cols,...rows].map(row=>row.map(csvCell).join(";")).join("\r\n"),"Juu-Schreibtagebuch-"+selectedYear+".csv","text/csv;charset=utf-8")});
 addYears();resetWritingForm();renderWriting();if(!writingStorageHealthy)toast("Schreibspeicher konnte nicht gelesen werden. Bitte prüfe die Browser-Einstellungen.");

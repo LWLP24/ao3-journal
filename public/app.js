@@ -16,10 +16,21 @@ const cleanRecord=r=>{
  return {id:clean(r.id,150)||uid(),date:r.date,words:r.words,status:r.status,title:clean(r.title,300),fandom:clean(r.fandom,160),ship:clean(r.ship,160),author:clean(r.author,160),url:safeUrl(r.url),rating:[1,2,3,4,5].includes(Number(r.rating))?Number(r.rating):null,notes:clean(r.notes,3000)};
 };
 const uid=()=>globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+Math.random().toString(36).slice(2);
-let state={entries:[],goals:{},theme:"dark"};
-let selectedYear=2027,view="overview",editing=null,toastTimer,storageHealthy=true;
-try{const data=JSON.parse(localStorage.getItem(STORE)||"null");if(data&&Array.isArray(data.entries)){state.entries=data.entries.map(cleanRecord).filter(Boolean);if(data.goals&&typeof data.goals==="object")state.goals=data.goals;if(["dark","light"].includes(data.theme))state.theme=data.theme}}catch{storageHealthy=false}
-function saveState(){try{localStorage.setItem(STORE,JSON.stringify(state));storageHealthy=true;return true}catch{storageHealthy=false;toast("Speichern im Browser fehlgeschlagen. Bitte sichere deine Daten als Backup.");return false}}
+let state={entries:window.initialJournal.reading.entries,goals:window.initialJournal.reading.goals,theme:window.initialJournal.reading.theme};
+let readingRevision=window.initialJournal.reading.revision, readingQueue=Promise.resolve(true), readingBlocked=false;
+let selectedYear=new Date().getFullYear(),view="overview",editing=null,toastTimer,storageHealthy=true;
+function saveState(){
+ const snapshot=structuredClone(state);
+ readingQueue=readingQueue.then(async()=>{
+  if(readingBlocked)return false;
+  try{
+   const response=await fetch("/api/journal/reading",{method:"PUT",headers:{"content-type":"application/json"},body:JSON.stringify({...snapshot,revision:readingRevision})});
+   if(!response.ok)throw Error(response.status===409?"Daten wurden auf einem anderen Gerät geändert. Sichere bei Bedarf ein JSON-Backup und lade die Seite neu.":"Speichern fehlgeschlagen. Sichere deine Daten als JSON und lade die Seite neu.");
+   readingRevision=(await response.json()).revision;storageHealthy=true;return true;
+  }catch(error){readingBlocked=true;storageHealthy=false;alert(error.message);return false}
+ });
+ return readingQueue;
+}
 function toast(message){$("toast").textContent=message;$("toast").classList.add("show");clearTimeout(toastTimer);toastTimer=setTimeout(()=>$("toast").classList.remove("show"),3400)}
 function applyTheme(){document.documentElement.dataset.theme=state.theme;$("theme").textContent=state.theme==="dark"?"☼":"☾";document.querySelector('meta[name="theme-color"]').content=state.theme==="dark"?"#18121b":"#fbf6f7"}
 function addYears(){const ys=new Set([...Array.from($("year").options,o=>Number(o.value)),...state.entries.map(r=>Number(r.date.slice(0,4))),...(typeof writingYears==="function"?writingYears():[]),selectedYear]);$("year").innerHTML=Array.from(ys).sort((a,b)=>a-b).map(y=>'<option value="'+y+'">'+y+'</option>').join("");$("year").value=selectedYear}
@@ -59,25 +70,35 @@ function render(){
 function resetForm(){editing=null;$("entry-form").reset();$("date").value=defaultDate();$("form-title").textContent="Lesen festhalten";$("save").textContent="Eintrag speichern";$("cancel-edit").classList.add("hidden");$("more").open=false}
 function goEntry(){showView("overview",false);$("entry-panel").scrollIntoView({behavior:"smooth",block:"start"});$("word-input").focus({preventScroll:true})}
 function edit(id){const r=state.entries.find(x=>x.id===id);if(!r)return;editing=id;for(const [field,key] of Object.entries({"word-input":"words","fic-title":"title","date":"date","status":"status","fandom":"fandom","ship":"ship","author":"author","url":"url","rating":"rating","notes":"notes"}))$(field).value=r[key]??"";$("more").open=!!(r.fandom||r.ship||r.author||r.url||r.rating||r.notes);$("form-title").textContent="Eintrag bearbeiten";$("save").textContent="Änderungen speichern";$("cancel-edit").classList.remove("hidden");goEntry()}
-$("entry-form").addEventListener("submit",e=>{e.preventDefault();const f=Object.fromEntries(new FormData(e.target));f.words=Number(f.words);if(f.url&&!safeUrl(f.url)){toast("Bitte einen gültigen http(s)-Link eingeben.");return}let record=cleanRecord({...f,id:editing||uid()});if(!record){toast("Bitte ein gültiges Datum und eine positive ganze Wortanzahl eingeben.");return}if(editing)state.entries=state.entries.map(r=>r.id===editing?record:r);else state.entries.push(record);const ok=saveState();selectedYear=Number(record.date.slice(0,4));addYears();resetForm();render();if(ok)toast("Gespeichert! ✦ "+fmt(record.words)+" Wörter")});
+$("entry-form").addEventListener("submit",async e=>{e.preventDefault();const f=Object.fromEntries(new FormData(e.target));f.words=Number(f.words);if(f.url&&!safeUrl(f.url)){toast("Bitte einen gültigen http(s)-Link eingeben.");return}let record=cleanRecord({...f,id:editing||uid()});if(!record){toast("Bitte ein gültiges Datum und eine positive ganze Wortanzahl eingeben.");return}if(editing)state.entries=state.entries.map(r=>r.id===editing?record:r);else state.entries.push(record);const ok=await saveState();selectedYear=Number(record.date.slice(0,4));addYears();resetForm();render();if(ok)toast("Gespeichert! ✦ "+fmt(record.words)+" Wörter")});
 $("cancel-edit").addEventListener("click",()=>{resetForm();toast("Bearbeitung abgebrochen.")});
 $("year").addEventListener("change",e=>{selectedYear=Number(e.target.value);if(!editing)$("date").value=defaultDate();render()});
 document.querySelectorAll("[data-view]").forEach(b=>b.addEventListener("click",()=>showView(b.dataset.view)));
 document.querySelectorAll("[data-goto]").forEach(b=>b.addEventListener("click",()=>showView(b.dataset.goto)));
 document.querySelector(".brand").addEventListener("click",e=>{e.preventDefault();showView("overview")});
 $("new-entry").addEventListener("click",()=>{resetForm();goEntry()});
-$("all-records").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;if(b.dataset.edit)edit(b.dataset.edit);if(b.dataset.delete&&confirm("Diesen Leseeintrag wirklich löschen?")){state.entries=state.entries.filter(r=>r.id!==b.dataset.delete);const ok=saveState();render();if(ok)toast("Eintrag gelöscht.")}});
+$("all-records").addEventListener("click",async e=>{const b=e.target.closest("button");if(!b)return;if(b.dataset.edit)edit(b.dataset.edit);if(b.dataset.delete&&confirm("Diesen Leseeintrag wirklich löschen?")){state.entries=state.entries.filter(r=>r.id!==b.dataset.delete);const ok=await saveState();render();if(ok)toast("Eintrag gelöscht.")}});
 for(const id of ["search","filter","sort"])$(id).addEventListener(id==="search"?"input":"change",render);
 $("theme").addEventListener("click",()=>{state.theme=state.theme==="dark"?"light":"dark";applyTheme();saveState()});
 function openSettings(){ $("goal-input").value=getGoal();$("settings-dialog").showModal()}
 for(const id of ["settings","footer-backup","goal-edit"])$(id).addEventListener("click",openSettings);
 document.querySelectorAll("[data-close]").forEach(b=>b.addEventListener("click",()=>$(b.dataset.close).close()));
-$("goal-form").addEventListener("submit",e=>{e.preventDefault();const n=Number($("goal-input").value);if(!Number.isSafeInteger(n)||n<1||n>1000000000)return;state.goals[selectedYear]=n;const ok=saveState();render();$("settings-dialog").close();if(ok)toast("Leseziel gespeichert.")});
+$("goal-form").addEventListener("submit",async e=>{e.preventDefault();const n=Number($("goal-input").value);if(!Number.isSafeInteger(n)||n<1||n>1000000000)return;state.goals[selectedYear]=n;const ok=await saveState();render();$("settings-dialog").close();if(ok)toast("Leseziel gespeichert.")});
 function download(content,name,type){const blob=new Blob([content],{type});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000)}
 $("json-export").addEventListener("click",()=>download(JSON.stringify({version:1,exportedAt:new Date().toISOString(),...state,writing:typeof writingBackup==="function"?writingBackup():undefined},null,2),"Juu-journal-backup-"+today()+".json","application/json"));
 const csvCell=v=>{let s=String(v??"");if(/^[=+\-@\t\r]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"'};
 $("csv-export").addEventListener("click",()=>{const cols=["Datum","Titel","Autor","Wörter","Status","Fandom","Ship","Bewertung","Link","Notiz"];const rows=newest(annual()).map(r=>[r.date,r.title,r.author,r.words,statusNames[r.status],r.fandom,r.ship,r.rating,r.url,r.notes]);download("\ufeff"+[cols,...rows].map(row=>row.map(csvCell).join(";")).join("\r\n"),"Juu-Leseliste-"+selectedYear+".csv","text/csv;charset=utf-8")});
 $("import-button").addEventListener("click",()=>$("import-file").click());
-$("import-file").addEventListener("change",async e=>{const file=e.target.files[0];if(!file)return;try{if(file.size>30000000)throw Error("Datei zu groß");const x=JSON.parse(await file.text());if(x.version!==1||!Array.isArray(x.entries))throw Error("Ungültiges Format");const imported=x.entries.map(cleanRecord);if(imported.some(r=>!r))throw Error("Ungültige Einträge");const writingImport=typeof parseWritingBackup==="function"?parseWritingBackup(x.writing):null;if(!confirm("Backup mit "+imported.length+" Lese- und "+(writingImport?.entries.length||0)+" Schreibeinträgen importieren? Vorhandene Einträge bleiben erhalten; identische IDs werden übersprungen."))return;const existing=new Set(state.entries.map(r=>r.id));let count=0;for(const r of imported)if(!existing.has(r.id)){state.entries.push(r);existing.add(r.id);count++}if(x.goals&&typeof x.goals==="object")for(const [year,n] of Object.entries(x.goals))if(/^\d{4}$/.test(year)&&Number.isSafeInteger(n)&&n>0&&n<=1000000000&&state.goals[year]===undefined)state.goals[year]=n;const ok=saveState();const result=writingImport?mergeWritingBackup(writingImport):{count:0,ok:true};addYears();render();$("goal-input").value=getGoal();$("settings-dialog").close();if(ok&&result.ok)toast(count+" Lese- und "+result.count+" Schreibeinträge importiert.")}catch{toast("Backup konnte nicht gelesen werden. Bitte eine gültige JSON-Sicherung auswählen.")}finally{e.target.value=""}});
+$("import-file").addEventListener("change",async e=>{const file=e.target.files[0];if(!file)return;try{
+ if(file.size>30000000)throw Error("Datei zu groß");const x=JSON.parse(await file.text());
+ if(x.version!==1||!Array.isArray(x.entries))throw Error("Ungültiges Format");
+ const imported=x.entries.map(cleanRecord);if(imported.some(r=>!r))throw Error("Ungültige Einträge");
+ const writingImport=typeof parseWritingBackup==="function"?parseWritingBackup(x.writing):null;
+ if(!confirm("Backup mit "+imported.length+" Lese- und "+(writingImport?.entries.length||0)+" Schreibeinträgen importieren? Vorhandene Einträge bleiben erhalten; identische IDs werden übersprungen."))return;
+ if(!(await readingQueue)||!(await writingQueue))throw Error("Bitte sichere zunächst ungespeicherte Daten und lade die Seite neu.");
+ const response=await fetch("/api/backup/import",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(x)});
+ if(!response.ok)throw Error("Import fehlgeschlagen.");const result=await response.json();
+ alert(result.reading+" Lese- und "+result.writing+" Schreibeinträge importiert.");location.reload();
+ }catch(error){alert(error.message||"Backup konnte nicht gelesen werden.")}finally{e.target.value=""}});
 $("copy-wrap").addEventListener("click",async()=>{const m=metrics(annual());const summary="Juu’s Reading & Writing Wrapped "+selectedYear+"\n"+fmt(m.words)+" Wörter gelesen\n"+fmt(m.finished)+" Fics beendet (inkl. Re-Reads)\n"+decimal(m.words/80000)+" Buchäquivalente (à 80.000 Wörter)\n"+fmt(m.days)+" Lesetage"+(typeof writingSummary==="function"?writingSummary():"");try{await navigator.clipboard.writeText(summary);toast("Jahresrückblick kopiert!")}catch{prompt("Jahresrückblick zum Kopieren:",summary)}});
 applyTheme();addYears();resetForm();render();if(!storageHealthy)toast("Lokaler Speicher konnte nicht gelesen werden. Bitte prüfe die Browser-Einstellungen.");

@@ -3,7 +3,9 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=22" },
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "start": "node src/server.js",
     "migrate": "node scripts/migrate.js",
@@ -12,7 +14,6 @@
   },
   "dependencies": {
     "fastify": "^5.6.0",
-    "openid-client": "^6.8.0",
     "pg": "^8.16.0"
   }
 }

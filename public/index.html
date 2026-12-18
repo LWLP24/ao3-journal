@@ -5,8 +5,7 @@
 <meta name="theme-color" content="#18121b"><meta name="description" content="Dein privates Lesetagebuch für Fanfiction.">
 <title>Juu’s Reading Journal</title>
 <link rel="stylesheet" href="style.css">
-<script defer src="app.js"></script>
-<script defer src="writing.js"></script>
+<script defer src="bootstrap.js"></script>
 </head>
 <body>
 <header class="topbar"><div class="topinner"><a class="brand" href="#overview" aria-label="Zur Übersicht"><span class="brandmark" aria-hidden="true">❦</span><span>reading journal<small>JUU’S LITTLE LIBRARY</small></span></a>
@@ -49,7 +48,7 @@
         </details>
         <button type="submit" class="mainbtn" id="save">Eintrag speichern</button><button type="button" class="secondary hidden" id="cancel-edit">Bearbeiten abbrechen</button>
       </form>
-      <p class="privacy-note">Deine Einträge bleiben in diesem Browser.</p>
+      <p class="privacy-note">Deine Einträge werden in deinem Benutzerkonto gespeichert.</p>
     </section>
   </div>
 </section>
@@ -95,7 +94,7 @@
 </section>
 <footer>Made for Juu <span>♥</span> <button class="linkbtn" id="footer-backup">Backup &amp; Export</button></footer>
 </main>
-<dialog id="settings-dialog"><div class="dialoghead"><h2>Deine Einstellungen</h2><button class="icon" data-close="settings-dialog" aria-label="Schließen">×</button></div><form id="goal-form"><label for="goal-input">Wortziel für das ausgewählte Jahr</label><input id="goal-input" type="number" min="1" max="1000000000" step="1" inputmode="numeric" required><button class="mainbtn" type="submit">Leseziel speichern</button></form><hr><h3>Deine Daten sichern</h3><p class="hint">Lese- und Schreibeinträge werden lokal gespeichert, nicht mit anderen Geräten synchronisiert. Bei einem Browserwechsel oder dem Löschen von Browserdaten brauchst du ein Backup.</p><div class="backup-actions"><button class="secondary" id="json-export">Alle Einträge sichern (JSON)</button><button class="secondary" id="csv-export">Leseliste exportieren (CSV)</button><button class="secondary" id="import-button">Backup importieren</button><input id="import-file" type="file" accept=".json,application/json" hidden></div></dialog>
+<dialog id="settings-dialog"><div class="dialoghead"><h2>Deine Einstellungen</h2><button class="icon" data-close="settings-dialog" aria-label="Schließen">×</button></div><form id="goal-form"><label for="goal-input">Wortziel für das ausgewählte Jahr</label><input id="goal-input" type="number" min="1" max="1000000000" step="1" inputmode="numeric" required><button class="mainbtn" type="submit">Leseziel speichern</button></form><hr><h3>Deine Daten sichern</h3><p class="hint">Deine Lese- und Schreibeinträge werden auf dem Server gespeichert. Erstelle zusätzlich regelmäßig ein Backup.</p><div class="backup-actions"><button class="secondary" id="json-export">Alle Einträge sichern (JSON)</button><button class="secondary" id="csv-export">Leseliste exportieren (CSV)</button><button class="secondary" id="import-button">Backup importieren</button><input id="import-file" type="file" accept=".json,application/json" hidden></div><hr><h3>Anmeldung verknüpfen</h3><p class="hint">Verknüpfe weitere Anmeldearten mit diesem Konto.</p><div id="account-providers" class="backup-actions"></div><button class="secondary" id="logout" type="button">Abmelden</button></dialog>
 <dialog id="writing-goal-dialog"><div class="dialoghead"><h2>Dein Schreibziel</h2><button class="icon" data-close="writing-goal-dialog" aria-label="Schließen">×</button></div><form id="writing-goal-form"><label for="writing-goal-input">Wortziel für das ausgewählte Jahr</label><input id="writing-goal-input" type="number" min="1" max="1000000000" step="1" inputmode="numeric" required><button class="mainbtn writing-save" type="submit">Schreibziel speichern</button></form></dialog>
 <div id="toast" role="status" aria-live="polite"></div>
 </body></html>

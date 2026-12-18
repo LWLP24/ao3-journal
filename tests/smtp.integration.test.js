@@ -67,7 +67,9 @@ test("SMTP confirmation for local and social registration", { skip: !database ||
     assert.equal(messages.length, 1);
     for (const [index, provider] of ["google", "microsoft", "facebook"].entries()) {
       const pending = randomUUID();
-      await pool.query("INSERT INTO registration_requests(id_hash,kind,provider,subject,expires_at) VALUES($1,'social',$2,$3,now()+interval '30 minutes')", [hash(pending), provider, suffix]);
+      await pool.query("INSERT INTO registration_requests(id_hash,kind,provider,subject,email,expires_at) VALUES($1,'social',$2,$3,$4,now()+interval '30 minutes')", [hash(pending), provider, suffix, socialEmails[index]]);
+      assert.equal((await post("/api/social/email", { email: localEmail }, `journal_pending=${pending}`)).status, 200);
+      assert.equal(messages.length, index + 1);
       assert.equal((await post("/api/social/email", { email: socialEmails[index] }, `journal_pending=${pending}`)).status, 200);
       assert.equal(messages.length, index + 2);
       const socialToken = getToken();

@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { pool, transaction } from "./db.js";
 import { hash, token } from "./security.js";
 import { beginSocial } from "./registration.js";
+import { normalizeEmail } from "./policy.js";
 
 const config = {
   google: {
@@ -14,13 +15,13 @@ const config = {
     id: process.env.MICROSOFT_CLIENT_ID, secret: process.env.MICROSOFT_CLIENT_SECRET,
     authorize: "https://login.microsoftonline.com/common/oauth2/v2.0/authorize",
     token: "https://login.microsoftonline.com/common/oauth2/v2.0/token",
-    profile: "https://graph.microsoft.com/oidc/userinfo", scope: "openid", pkce: true
+    profile: "https://graph.microsoft.com/oidc/userinfo", scope: "openid email", pkce: true
   },
   facebook: {
     id: process.env.FACEBOOK_APP_ID, secret: process.env.FACEBOOK_APP_SECRET,
     authorize: "https://www.facebook.com/v27.0/dialog/oauth",
     token: "https://graph.facebook.com/v27.0/oauth/access_token",
-    profile: "https://graph.facebook.com/v27.0/me?fields=id", scope: "public_profile", pkce: false
+    profile: "https://graph.facebook.com/v27.0/me?fields=id,email", scope: "public_profile,email", pkce: false
   }
 };
 
@@ -95,5 +96,8 @@ export async function finishOAuth(name, baseUrl, state, code, cookieState, curre
     if (identity.rowCount) return { userId: identity.rows[0].user_id };
     return { newIdentity: true };
   });
-  return resolved.newIdentity ? { pending: await beginSocial(name, subject) } : resolved;
+  if (!resolved.newIdentity) return resolved;
+  const providerEmail = normalizeEmail(profile.email);
+  if (!providerEmail) throw new Error("Anbieter hat keine verwendbare E-Mail-Adresse übermittelt");
+  return { pending: await beginSocial(name, subject, providerEmail) };
 }

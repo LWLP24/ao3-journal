@@ -13,10 +13,10 @@ export async function beginLocal(email, baseUrl) {
   await sendConfirmation(email, `${baseUrl}/confirm.html#token=${confirmation}`);
 }
 
-export async function beginSocial(provider, subject) {
+export async function beginSocial(provider, subject, providerEmail) {
   const pending = token();
   await pool.query("DELETE FROM registration_requests WHERE expires_at < now()");
-  await pool.query("INSERT INTO registration_requests(id_hash,kind,provider,subject,expires_at) VALUES($1,'social',$2,$3,now()+interval '30 minutes')", [hash(pending), provider, subject]);
+  await pool.query("INSERT INTO registration_requests(id_hash,kind,provider,subject,email,expires_at) VALUES($1,'social',$2,$3,$4,now()+interval '30 minutes')", [hash(pending), provider, subject, providerEmail]);
   return pending;
 }
 
@@ -24,7 +24,7 @@ export async function sendSocialConfirmation(pending, email, baseUrl) {
   email = normalizeEmail(email);
   if (!pending || !email || !mayRegister(email)) return;
   const confirmation = token();
-  const result = await pool.query("UPDATE registration_requests SET email=$2,confirmation_hash=$3 WHERE id_hash=$1 AND kind='social' AND expires_at>now() RETURNING id_hash", [hash(pending), email, hash(confirmation)]);
+  const result = await pool.query("UPDATE registration_requests SET confirmation_hash=$3 WHERE id_hash=$1 AND kind='social' AND email=$2 AND expires_at>now() RETURNING id_hash", [hash(pending), email, hash(confirmation)]);
   if (result.rowCount) await sendConfirmation(email, `${baseUrl}/confirm.html#social=1&token=${confirmation}`);
 }
 

@@ -15,16 +15,20 @@ Der lokale Login speichert Passwörter mit scrypt und verwendet serverseitige Si
 Voraussetzungen: Docker Compose, ein vorhandenes Docker-Netzwerk für Traefik, DNS für die Domain und eine funktionierende HTTPS-Konfiguration in Traefik.
 
 1. `.env.example` nach `.env` kopieren. Sichere Datenbank-Zugangsdaten setzen und sicherstellen, dass `POSTGRES_PASSWORD` zum Passwort in `DATABASE_URL` passt. Sonderzeichen im URL-Passwort URL-kodieren.
-2. `DOMAIN`, `PUBLIC_URL`, `TRAEFIK_NETWORK` und gegebenenfalls `TRAEFIK_ENTRYPOINT` anpassen. `PUBLIC_URL` ist der externe Ursprung ohne Pfad oder abschließenden Slash.
+2. `APP_VERSION` auf das gewünschte veröffentlichte Image setzen (zum Beispiel `v0.1.0`), außerdem `DOMAIN`, `PUBLIC_URL`, `TRAEFIK_NETWORK` und gegebenenfalls `TRAEFIK_ENTRYPOINT` anpassen. `PUBLIC_URL` ist der externe Ursprung ohne Pfad oder abschließenden Slash.
 3. Optional nur die IP bzw. das dedizierte Netz des vertrauenswürdigen Proxys unter `TRUSTED_PROXY` eintragen. Ohne diese Einstellung werden Forwarded-Header nicht für die Client-IP berücksichtigt; das Rate-Limit gilt dann für die Proxy-Adresse insgesamt. Niemals pauschal allen Proxys vertrauen.
-4. `docker compose up -d --build` ausführen. Migrationen laufen beim App-Start. Die Datenbank ist nicht über einen Host-Port veröffentlicht.
+4. `docker compose pull app` und `docker compose up -d` ausführen. Migrationen laufen beim App-Start. Die Datenbank ist nicht über einen Host-Port veröffentlicht.
 5. In Traefik muss der angegebene HTTPS-Entrypoint vorhanden sein und ein Zertifikat bereitgestellt werden. Falls dein Setup einen expliziten Zertifikatsresolver pro Router benötigt, ergänze das entsprechende Router-Label in einer lokalen Compose-Override-Datei.
 
 Die App läuft im Container als nicht privilegierter Benutzer. Das Docker-Volume ist **kein Backup**. Erstelle regelmäßig externe, verschlüsselte PostgreSQL-Backups und teste deren Wiederherstellung. Ein JSON-Export pro Benutzer ersetzt weder Konten- noch Datenbank-Backups.
 
+### Veröffentlichte Container-Versionen
+
+GitHub Actions testet Änderungen und veröffentlicht bei Pushes auf `main` das Image `ghcr.io/lwlp24/ao3-journal:main`. Ein Versionstag wie `v0.1.0` veröffentlicht versionierte Tags und `latest` und erstellt nach erfolgreichem Build ein GitHub-Release. Für öffentliche Deployments muss das GHCR-Paket in den Package-Einstellungen auf **Public** gestellt sein.
+
 ### Lokaler Test ohne Traefik
 
-Für einen lokalen Test kann die ignorierte `.env` `COMPOSE_FILE=compose.yml:compose.local.yml` setzen. Das lokale Overlay veröffentlicht die App ausschließlich unter `http://localhost:3000` und benötigt kein bestehendes Traefik-Netzwerk. Der Google-Redirect lautet dann `http://localhost:3000/auth/google/callback`.
+Für einen lokalen Test kann die ignorierte `.env` `COMPOSE_FILE=compose.yml:compose.local.yml` setzen. Das lokale Overlay baut das Image aus dem lokalen Quellcode, veröffentlicht die App ausschließlich unter `http://localhost:3000` und benötigt kein bestehendes Traefik-Netzwerk. Der Google-Redirect lautet dann `http://localhost:3000/auth/google/callback`.
 
 Optional legen `LOCAL_ADMIN_USERNAME`, `LOCAL_ADMIN_EMAIL` und `LOCAL_ADMIN_PASSWORD` beim ersten Start einmalig ein lokales Konto an. Die E-Mail muss in `ADMIN_EMAILS` stehen. Das Bootstrap-Verfahren ist nur mit einer lokalen HTTP-URL erlaubt und ändert niemals ein bestehendes Konto oder Passwort. Das Passwort steht als Klartext in `.env` und der Containerumgebung: nur für den lokalen Test verwenden und den Zugriff auf die Datei beschränken.
 

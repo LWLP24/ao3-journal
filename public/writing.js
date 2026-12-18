@@ -1,0 +1,60 @@
+"use strict";
+// Separate storage preserves the existing reading journal, including older backups.
+const WRITING_STORE="juu-writing-journal-v1";
+let writingState={entries:[],goals:{}},writingEditing=null,writingStorageHealthy=true;
+function validWritingRecord(r){
+ if(!r||typeof r!=="object"||!validDate(r.date)||!Number.isSafeInteger(r.words)||r.words<1||r.words>1000000000)return null;
+ return {id:clean(r.id,150)||uid(),date:r.date,words:r.words,project:clean(r.project,300),fandom:clean(r.fandom,160),chapter:clean(r.chapter,160),notes:clean(r.notes,3000)};
+}
+function writingCleanGoals(goals){const safe={};if(goals&&typeof goals==="object")for(const [year,n] of Object.entries(goals))if(/^\d{4}$/.test(year)&&Number.isSafeInteger(n)&&n>=1&&n<=1000000000)safe[year]=n;return safe}
+function parseWritingBackup(x){
+ if(x===undefined)return null; // Existing reading-only backups remain compatible.
+ if(!x||!Array.isArray(x.entries))throw Error("Ungültige Schreibeinträge");
+ const entries=x.entries.map(validWritingRecord);if(entries.some(r=>!r))throw Error("Ungültige Schreibeinträge");
+ return {entries,goals:writingCleanGoals(x.goals)};
+}
+try{const raw=localStorage.getItem(WRITING_STORE);if(raw){const result=parseWritingBackup(JSON.parse(raw));if(result)writingState=result}}catch{writingStorageHealthy=false}
+function saveWriting(){try{localStorage.setItem(WRITING_STORE,JSON.stringify(writingState));writingStorageHealthy=true;return true}catch{writingStorageHealthy=false;toast("Schreibeinträge konnten nicht lokal gespeichert werden. Bitte lade ein Backup herunter.");return false}}
+function writingBackup(){return writingState}
+function mergeWritingBackup(x){
+ const ids=new Set(writingState.entries.map(r=>r.id));let count=0;
+ for(const r of x.entries)if(!ids.has(r.id)){writingState.entries.push(r);ids.add(r.id);count++}
+ for(const [year,n] of Object.entries(x.goals))if(writingState.goals[year]===undefined)writingState.goals[year]=n;
+ return {count,ok:saveWriting()};
+}
+function writingYears(){return writingState.entries.map(r=>Number(r.date.slice(0,4)))}
+function writingAnnual(){return writingState.entries.filter(r=>Number(r.date.slice(0,4))===selectedYear)}
+function writingGoal(){return writingState.goals[selectedYear]||100000}
+function writingMetrics(list){
+ const words=list.reduce((s,r)=>s+r.words,0),daily=new Map(),projects=new Map(),months=Array(12).fill(0);
+ for(const r of list){daily.set(r.date,(daily.get(r.date)||0)+r.words);months[Number(r.date.slice(5,7))-1]+=r.words;if(r.project){const k=r.project.toLocaleLowerCase("de-DE");const p=projects.get(k)||{name:r.project,words:0};p.words+=r.words;projects.set(k,p)}}
+ const ranked=[...projects.values()].sort((a,b)=>b.words-a.words),bestDay=Math.max(0,...daily.values()),topMonth=months.indexOf(Math.max(...months));
+ return {words,days:daily.size,months,projects:ranked,bestDay,topMonth,entries:list.length};
+}
+function writingSummary(){const m=writingMetrics(writingAnnual());return "\n"+fmt(m.words)+" Wörter selbst geschrieben\n"+fmt(m.days)+" Schreibtage\n"+fmt(m.entries)+" Schreibsessions"}
+function writingRow(r){return '<article class="record"><div class="record-main"><div class="record-title">'+esc(r.project||"Ohne Projekt")+'</div><div class="record-meta">'+esc([dateLabel(r.date),r.fandom,r.chapter].filter(Boolean).join(" · "))+'</div>'+(r.notes?'<p class="record-notes">'+esc(r.notes)+'</p>':"")+'</div><div class="record-count">'+fmt(r.words)+'<div class="record-meta">Wörter</div></div><div class="record-actions"><button class="mini" data-writing-edit="'+esc(r.id)+'">Bearbeiten</button><button class="mini del" data-writing-delete="'+esc(r.id)+'">Löschen</button></div></article>'}
+function renderWriting(){
+ const list=writingAnnual(),m=writingMetrics(list),goal=writingGoal(),pct=m.words/goal*100;
+ $("overview-written").textContent=fmt(m.words);$("written").textContent=fmt(m.words);$("writing-year-caption").textContent="im Jahr "+selectedYear;
+ $("writing-sessions").textContent=fmt(m.entries);$("writing-days").textContent=fmt(m.days);$("writing-average").textContent=m.days?fmt(Math.round(m.words/m.days)):"0";
+ $("writing-goal-pct").textContent=decimal(pct)+"%";$("writing-goal-detail").textContent=fmt(m.words)+" von "+fmt(goal)+" Wörtern";$("writing-goal-bar").style.width=Math.min(100,pct)+"%";document.querySelector(".writing-progress").setAttribute("aria-valuenow",Math.min(100,pct).toFixed(1));
+ $("writing-chart-year").textContent=selectedYear;const max=Math.max(...m.months,1);
+ $("writing-chart").innerHTML=m.months.map((n,i)=>'<div class="month" title="'+fullMonths[i]+': '+fmt(n)+' Wörter"><div class="track"><div class="bar '+(!n?"empty":"")+'" style="height:'+Math.max(n/max*100,n?3:0)+'%" aria-label="'+fullMonths[i]+': '+fmt(n)+' Wörter"></div></div><span>'+names[i]+'</span></div>').join("");
+ $("writing-best-month").textContent=m.words?"Stärkster Monat: "+fullMonths[m.topMonth]+" · "+fmt(m.months[m.topMonth]):"Noch keine Schreibmonate erfasst.";$("writing-best-day").textContent=m.words?"Bester Tag: "+fmt(m.bestDay)+" Wörter":"";
+ $("writing-projects").innerHTML=m.projects.length?m.projects.slice(0,10).map(p=>'<div><div class="rankrow"><span>'+esc(p.name)+'</span><strong>'+fmt(p.words)+' Wörter</strong></div><div class="ranktrack"><div class="rankbar" style="width:'+Math.round(p.words/m.projects[0].words*100)+'%"></div></div></div>').join(""):empty("Noch keine Projekte","Gib deinen Geschichten beim Eintragen einen Titel.");
+ const opts=[...new Set(writingState.entries.map(r=>r.project).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"de"));$("writing-project-options").innerHTML=opts.map(s=>'<option value="'+esc(s)+'"></option>').join("");
+ const q=$("writing-search").value.trim().toLocaleLowerCase("de-DE");const shown=[...list].sort((a,b)=>b.date.localeCompare(a.date)||writingState.entries.indexOf(b)-writingState.entries.indexOf(a)).filter(r=>!q||[r.project,r.fandom,r.chapter,r.notes].join(" ").toLocaleLowerCase("de-DE").includes(q));
+ $("writing-count").textContent=fmt(shown.length)+" von "+fmt(list.length)+" Einträgen";$("writing-records").innerHTML=shown.length?shown.map(writingRow).join(""):empty(list.length?"Keine passenden Einträge":"Noch keine Schreibsessions",list.length?"Versuche einen anderen Suchbegriff.":"Dein erster Eintrag wartet auf dich.");
+ $("wrap-written").textContent=fmt(m.words);$("writing-wrap-details").innerHTML=detail("Schreibsessions",fmt(m.entries))+detail("Schreibtage",fmt(m.days))+detail("Ø Wörter pro Schreibtag",m.days?fmt(Math.round(m.words/m.days)):"–")+detail("Meiste Wörter an einem Tag",m.bestDay?fmt(m.bestDay):"–")+detail("Größtes Projekt",m.projects[0]?.name||"–")+detail("Schreibziel erreicht",decimal(pct)+" %");
+}
+function resetWritingForm(){writingEditing=null;$("writing-form").reset();$("writing-date").value=defaultDate();$("writing-form-title").textContent="Schreiben festhalten";$("writing-save").textContent="Schreibsession speichern";$("writing-cancel").classList.add("hidden");$("writing-more").open=false}
+function editWriting(id){const r=writingState.entries.find(x=>x.id===id);if(!r)return;writingEditing=id;for(const [field,key] of Object.entries({"written-input":"words","writing-project":"project","writing-date":"date","writing-fandom":"fandom","writing-chapter":"chapter","writing-notes":"notes"}))$(field).value=r[key]??"";$("writing-more").open=!!(r.fandom||r.chapter||r.notes);$("writing-form-title").textContent="Schreibsession bearbeiten";$("writing-save").textContent="Änderungen speichern";$("writing-cancel").classList.remove("hidden");$("writing-entry-panel").scrollIntoView({behavior:"smooth",block:"start"});$("written-input").focus({preventScroll:true})}
+$("writing-form").addEventListener("submit",e=>{e.preventDefault();const f=Object.fromEntries(new FormData(e.target));f.words=Number(f.words);const r=validWritingRecord({...f,id:writingEditing||uid()});if(!r){toast("Bitte ein gültiges Datum und eine positive ganze Wortanzahl eingeben.");return}if(writingEditing)writingState.entries=writingState.entries.map(x=>x.id===writingEditing?r:x);else writingState.entries.push(r);const ok=saveWriting();selectedYear=Number(r.date.slice(0,4));addYears();resetWritingForm();if(!editing)$("date").value=defaultDate();render();if(ok)toast("Gespeichert! ✎ "+fmt(r.words)+" neue Wörter")});
+$("writing-cancel").addEventListener("click",resetWritingForm);
+$("year").addEventListener("change",()=>{if(!writingEditing)$("writing-date").value=defaultDate()});
+$("writing-search").addEventListener("input",renderWriting);
+$("writing-records").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;if(b.dataset.writingEdit)editWriting(b.dataset.writingEdit);if(b.dataset.writingDelete&&confirm("Diesen Schreibeintrag wirklich löschen?")){writingState.entries=writingState.entries.filter(r=>r.id!==b.dataset.writingDelete);if(writingEditing===b.dataset.writingDelete)resetWritingForm();const ok=saveWriting();render();if(ok)toast("Schreibeintrag gelöscht.")}});
+$("writing-goal-edit").addEventListener("click",()=>{$("writing-goal-input").value=writingGoal();$("writing-goal-dialog").showModal()});
+$("writing-goal-form").addEventListener("submit",e=>{e.preventDefault();const n=Number($("writing-goal-input").value);if(!Number.isSafeInteger(n)||n<1||n>1000000000)return;writingState.goals[selectedYear]=n;const ok=saveWriting();renderWriting();$("writing-goal-dialog").close();if(ok)toast("Schreibziel gespeichert.")});
+$("writing-csv-export").addEventListener("click",()=>{const cols=["Datum","Projekt","Geschriebene Wörter","Fandom","Kapitel / Szene","Notiz"];const rows=[...writingAnnual()].sort((a,b)=>b.date.localeCompare(a.date)).map(r=>[r.date,r.project,r.words,r.fandom,r.chapter,r.notes]);download("\ufeff"+[cols,...rows].map(row=>row.map(csvCell).join(";")).join("\r\n"),"Juu-Schreibtagebuch-"+selectedYear+".csv","text/csv;charset=utf-8")});
+addYears();resetWritingForm();renderWriting();if(!writingStorageHealthy)toast("Schreibspeicher konnte nicht gelesen werden. Bitte prüfe die Browser-Einstellungen.");

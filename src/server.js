@@ -1,6 +1,6 @@
 import Fastify, { LogController } from "fastify";
 import { readFile } from "node:fs/promises";
-import { pool } from "./db.js";
+import { pool, transaction } from "./db.js";
 import { cookies, hash, token, verifyPassword, hashPassword } from "./security.js";
 import { availableProviders, beginOAuth, finishOAuth } from "./oauth.js";
 import { getBackup, getJournal, importBackup, replaceKind } from "./journal.js";
@@ -43,10 +43,12 @@ async function requireUser(req, reply) {
 }
 
 async function setSession(reply, userId) {
-  const account = await pool.query("SELECT active FROM users WHERE id=$1", [userId]);
-  if (!account.rows[0]?.active) throw new Error("Konto nicht verfügbar");
   const value = token();
-  await pool.query("INSERT INTO sessions(token_hash,user_id,expires_at) VALUES($1,$2,now()+interval '30 days')", [hash(value), userId]);
+  await transaction(async client => {
+    const account = await client.query("SELECT active FROM users WHERE id=$1 FOR UPDATE", [userId]);
+    if (!account.rows[0]?.active) throw new Error("Konto nicht verfügbar");
+    await client.query("INSERT INTO sessions(token_hash,user_id,expires_at) VALUES($1,$2,now()+interval '30 days')", [hash(value), userId]);
+  });
   reply.header("Set-Cookie", sessionCookie(value, 30 * 24 * 60 * 60));
 }
 
@@ -178,9 +180,12 @@ app.post("/api/admin/users/:id/active", async (req, reply) => {
   if (!admin) return;
   if (req.params.id === admin || typeof req.body?.active !== "boolean") return reply.code(400).send({ error: "Ungültige Änderung" });
   try {
-    const result = await pool.query("UPDATE users SET active=$2 WHERE id=$1 RETURNING id", [req.params.id, req.body.active]);
-    if (!result.rowCount) return reply.code(404).send({ error: "Konto nicht gefunden" });
-    if (!req.body.active) await pool.query("DELETE FROM sessions WHERE user_id=$1", [req.params.id]);
+    const found = await transaction(async client => {
+      const result = await client.query("UPDATE users SET active=$2 WHERE id=$1 RETURNING id", [req.params.id, req.body.active]);
+      if (result.rowCount && !req.body.active) await client.query("DELETE FROM sessions WHERE user_id=$1", [req.params.id]);
+      return result.rowCount;
+    });
+    if (!found) return reply.code(404).send({ error: "Konto nicht gefunden" });
     return { ok: true };
   } catch { return reply.code(400).send({ error: "Ungültige Änderung" }); }
 });

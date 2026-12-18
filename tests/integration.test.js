@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { spawn } from "node:child_process";
 import pg from "pg";
 import { hashPassword } from "../src/security.js";
+import { hash } from "../src/security.js";
 
 const database = process.env.TEST_DATABASE_URL;
 test("PostgreSQL: authentication, isolation, import and conflict detection", { skip: !database }, async () => {
@@ -11,15 +12,20 @@ test("PostgreSQL: authentication, isolation, import and conflict detection", { s
   const ids = [randomUUID(), randomUUID()];
   const suffix = randomUUID();
   const users = [`a-${suffix}`, `b-${suffix}`];
+  const adminEmail = `admin-${suffix}@example.test`;
+  const localEmail = `local-${suffix}@example.test`;
+  const socialEmail = `social-${suffix}@example.test`;
+  const deniedEmail = `denied-${suffix}@example.test`;
   const password = "test password twelve characters";
   const passwordHash = await hashPassword(password);
   const base = "http://localhost:18347";
   const server = spawn(process.execPath, ["src/server.js"], {
-    env: { ...process.env, DATABASE_URL: database, PUBLIC_URL: base, PORT: "18347", LOG_LEVEL: "silent", GOOGLE_CLIENT_ID: "test-client", GOOGLE_CLIENT_SECRET: "test-secret" },
+    env: { ...process.env, DATABASE_URL: database, PUBLIC_URL: base, PORT: "18347", LOG_LEVEL: "silent", GOOGLE_CLIENT_ID: "test-client", GOOGLE_CLIENT_SECRET: "test-secret", ALLOW_REGISTRATION: "false", ADMIN_EMAILS: adminEmail, ALLOWED_EMAILS: `${localEmail},${socialEmail}` },
     stdio: "inherit"
   });
   try {
     for (let i = 0; i < ids.length; i++) await pool.query("INSERT INTO users(id,username,password_hash) VALUES($1,$2,$3)", [ids[i], users[i], passwordHash]);
+    await pool.query("UPDATE users SET email=$2,email_verified=true WHERE id=$1", [ids[0], adminEmail]);
     let ready = false;
     for (let i = 0; i < 80; i++) {
       try { if ((await fetch(base + "/health")).ok) { ready = true; break; } } catch {}
@@ -34,6 +40,23 @@ test("PostgreSQL: authentication, isolation, import and conflict detection", { s
     };
     const a = await login(users[0]);
     const b = await login(users[1]);
+    assert.equal((await request("/api/admin/users", { headers: { cookie: a } })).status, 200);
+    assert.equal((await request("/api/admin/users", { headers: { cookie: b } })).status, 403);
+    assert.equal((await request(`/api/admin/users/${ids[0]}/active`, { method: "POST", headers: { cookie: a, "content-type": "application/json" }, body: JSON.stringify({ active: false }) })).status, 400);
+    const localToken = randomUUID();
+    await pool.query("INSERT INTO registration_requests(id_hash,kind,email,confirmation_hash,expires_at) VALUES($1,'local',$2,$3,now()+interval '30 minutes')", [hash(randomUUID()), localEmail, hash(localToken)]);
+    const complete = async (token, extra = {}) => request("/api/register/complete", { method: "POST", headers: { "content-type": "application/json", ...extra.headers }, body: JSON.stringify({ token, password, ...extra.body }) });
+    assert.equal((await complete(localToken)).status, 200);
+    assert.equal((await complete(localToken)).status, 400);
+    const deniedToken = randomUUID();
+    await pool.query("INSERT INTO registration_requests(id_hash,kind,email,confirmation_hash,expires_at) VALUES($1,'local',$2,$3,now()+interval '30 minutes')", [hash(randomUUID()), deniedEmail, hash(deniedToken)]);
+    assert.equal((await complete(deniedToken)).status, 400);
+    const pending = randomUUID();
+    const socialToken = randomUUID();
+    await pool.query("INSERT INTO registration_requests(id_hash,kind,email,confirmation_hash,provider,subject,expires_at) VALUES($1,'social',$2,$3,'google',$4,now()+interval '30 minutes')", [hash(pending), socialEmail, hash(socialToken), suffix]);
+    assert.equal((await complete(socialToken, { body: { social: true } })).status, 400);
+    assert.equal((await complete(socialToken, { headers: { cookie: `journal_pending=${pending}` }, body: { social: true } })).status, 200);
+    assert.equal((await complete(socialToken, { headers: { cookie: `journal_pending=${pending}` }, body: { social: true } })).status, 400);
     assert.equal((await request("/api/journal")).status, 401);
     assert.equal((await request("/api/logout", { method: "POST", headers: { cookie: a, origin: "https://evil.example" } })).status, 403);
     const start = await request("/auth/google");
@@ -61,8 +84,14 @@ test("PostgreSQL: authentication, isolation, import and conflict detection", { s
     assert.deepEqual(backup.entries, [record]);
     assert.deepEqual(backup.goals, { 2026: 999 });
     assert.deepEqual(backup.writing, { entries: [], goals: {} });
+    const disable = await request(`/api/admin/users/${ids[1]}/active`, { method: "POST", headers: { cookie: a, "content-type": "application/json" }, body: JSON.stringify({ active: false }) });
+    assert.equal(disable.status, 200);
+    assert.equal((await request("/api/journal", { headers: { cookie: b } })).status, 401);
+    assert.equal((await request("/api/login", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ username: users[1], password }) })).status, 401);
   } finally {
     server.kill();
+    await pool.query("DELETE FROM registration_requests WHERE email=ANY($1::text[])", [[localEmail, socialEmail, deniedEmail]]);
+    await pool.query("DELETE FROM users WHERE email=ANY($1::text[])", [[localEmail, socialEmail]]);
     await pool.query("DELETE FROM users WHERE id=ANY($1::uuid[])", [ids]);
     await pool.end();
   }

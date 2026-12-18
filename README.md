@@ -29,17 +29,35 @@ Nach dem Start mit einem mindestens 12 Zeichen langen Passwort; das Passwort wir
 ```bash
 IFS= read -r -s -p 'Passwort: ' JOURNAL_PASSWORD
 printf '\n'
-printf '%s\n' "$JOURNAL_PASSWORD" | docker compose exec -T app npm run user:create -- mein-benutzername
+printf '%s\n' "$JOURNAL_PASSWORD" | docker compose exec -T app npm run user:create -- mein-benutzername admin@example.com
 unset JOURNAL_PASSWORD
 ```
 
-Der Benutzername akzeptiert Buchstaben, Ziffern und `._@+-`; er wird kleingeschrieben. Öffentliche Registrierung ist standardmäßig deaktiviert. Passwortwiederherstellung per E-Mail und eine Benutzerverwaltung in der Oberfläche sind noch nicht implementiert.
+Der Benutzername akzeptiert Buchstaben, Ziffern und `._@+-`; er wird kleingeschrieben. Für ein Admin-Konto zusätzlich eine E-Mail-Adresse als zweites Argument angeben (oder die E-Mail als Benutzernamen verwenden). Die CLI bestätigt diese Adresse administrativ. Passwortwiederherstellung per E-Mail ist noch nicht implementiert.
+
+### Registrierung und Administration
+
+`ALLOW_REGISTRATION=false` schließt die allgemeine Selbstregistrierung. `ALLOWED_EMAILS` enthält kommagetrennte E-Mail-Adressen, die sich trotzdem registrieren dürfen. Bereits vorhandene, aktive Konten können sich weiterhin anmelden. `ADMIN_EMAILS` enthält kommagetrennte Adressen, deren Konten auf die Administration zugreifen dürfen; sie dürfen sich ebenfalls bei geschlossener Registrierung anmelden.
+
+Für Selbstregistrierung und die erste Registrierung über einen Social-Anbieter wird eine Bestätigungs-E-Mail benötigt. Dafür `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASSWORD` und `SMTP_FROM` konfigurieren. Bei `SMTP_SECURE=false` wird STARTTLS vorausgesetzt. Ohne konfigurierten Mailversand können neue Personen sich nicht selbst registrieren; ein Administrator kann lokale Konten weiterhin per CLI oder im Admin-Panel anlegen.
+
+Bei Social-Registrierung kann die Person eine eigene E-Mail-Adresse angeben und muss deren Besitz im selben Browser bestätigen. Dadurch gilt die Ausnahme auch, wenn der Anbieter keine zuverlässig bestätigte E-Mail liefert. Ein bestehendes Konto mit derselben E-Mail wird **nicht** automatisch verknüpft; hierfür zuerst mit dem bestehenden Konto anmelden und den Anbieter in den Einstellungen verknüpfen.
+
+Ein per CLI mit bestätigter E-Mail angelegter lokaler Benutzer wird Administrator, wenn seine Adresse in `ADMIN_EMAILS` steht. Ein Administrator kann über **Einstellungen → Administration** lokale Benutzer erstellen und Konten sperren oder wieder aktivieren. Bei einer Sperre werden bestehende Sitzungen gelöscht. Das eigene Konto kann nicht gesperrt werden. Die Adresslisten selbst bleiben bewusst in der Serverkonfiguration; Änderungen erfordern eine Neuerstellung des App-Containers.
+
+Für ein bereits vorhandenes lokales Konto ohne bestätigte E-Mail kann ein vertrauenswürdiger Serveradministrator die Adresse ausdrücklich zuweisen:
+
+```bash
+docker compose exec -T app npm run user:set-email -- MEIN_BENUTZERNAME admin@example.com
+```
+
+Diese CLI-Bestätigung setzt voraus, dass der Serveradministrator den Adressinhaber selbst geprüft hat. Die E-Mail muss zusätzlich in `ADMIN_EMAILS` stehen; das Ändern der Liste erfordert die Neuerstellung des Containers.
 
 ## Externe Anmeldung
 
 Ein Anbieter wird nur angezeigt, wenn beide zugehörigen Zugangsdaten gesetzt sind. Den bestehenden lokalen Account anmelden und den gewünschten Anbieter in **Einstellungen → Anmeldung verknüpfen** zuordnen. Eine automatische Zusammenführung nach E-Mail findet nicht statt.
 
-Neue Benutzerkonten über externe Anbieter werden nur angelegt, wenn `ALLOW_REGISTRATION=true` gesetzt ist. Ohne diese Einstellung funktionieren externe Logins für zuvor verknüpfte Konten. Ein Wechsel von Anbieter-Apps oder deren Benutzer-IDs kann bestehende Verknüpfungen unbrauchbar machen; daher einen lokalen Zugang behalten.
+Neue Benutzerkonten über externe Anbieter benötigen eine bestätigte E-Mail-Adresse und entweder `ALLOW_REGISTRATION=true` oder eine Adresse in `ALLOWED_EMAILS` bzw. `ADMIN_EMAILS`. Bestehende aktive Konten mit zuvor verknüpftem Anbieter können sich unabhängig davon anmelden. Ein Wechsel von Anbieter-Apps oder deren Benutzer-IDs kann bestehende Verknüpfungen unbrauchbar machen; daher einen lokalen Zugang behalten.
 
 | Anbieter | Variablen | Redirect-URL |
 |---|---|---|
@@ -72,5 +90,7 @@ Für den PostgreSQL-Integrationstest eine **separate Testdatenbank** zuerst migr
 DATABASE_URL=postgresql://... npm run migrate
 TEST_DATABASE_URL=postgresql://... npm test
 ```
+
+Der SMTP-Integrationstest verwendet einen lokalen TLS-Testserver und wird nur mit `TEST_SMTP_CERT` und `TEST_SMTP_KEY` zusätzlich ausgeführt. Das Testzertifikat muss für `127.0.0.1` gültig sein. Er prüft den Bestätigungsablauf ohne einen externen Mailanbieter; die tatsächliche SMTP-Konfiguration muss beim Deployment separat getestet werden.
 
 Für lokalen HTTP-Betrieb akzeptiert `PUBLIC_URL` nur `localhost` oder `127.0.0.1`; außerhalb davon ist HTTPS erforderlich. `PUBLIC_URL` muss exakt zum im Browser verwendeten Origin passen.

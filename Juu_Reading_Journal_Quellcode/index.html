@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="de" data-theme="dark">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#18121b"><meta name="description" content="Dein privates Lesetagebuch für Fanfiction.">
+<title>Juu’s Reading Journal</title>
+<link rel="stylesheet" href="style.css">
+<script defer src="app.js"></script>
+<script defer src="writing.js"></script>
+</head>
+<body>
+<header class="topbar"><div class="topinner"><a class="brand" href="#overview" aria-label="Zur Übersicht"><span class="brandmark" aria-hidden="true">❦</span><span>reading journal<small>JUU’S LITTLE LIBRARY</small></span></a>
+<nav aria-label="Navigation"><button data-view="overview" class="active">Übersicht</button><button data-view="library">Leseliste</button><button data-view="writing">Schreiben</button><button data-view="wrapped">Wrapped</button></nav>
+<div class="topactions"><button id="theme" class="icon" aria-label="Erscheinungsbild wechseln" title="Erscheinungsbild wechseln">☼</button><button id="settings" class="icon" aria-label="Einstellungen und Backup" title="Einstellungen und Backup">⚙</button></div></div></header>
+<main>
+<section class="pagehead">
+  <div><p class="eyebrow">MY FANFIC YEAR</p><h1 id="page-title">Ein Jahr voller Geschichten.</h1><p id="page-subtitle">Jede gelesene Seite zählt – auch um drei Uhr morgens.</p></div>
+  <div class="year-control"><label for="year">Jahr</label><select id="year"><option>2025</option><option>2026</option><option selected>2027</option><option>2028</option><option>2029</option><option>2030</option></select></div>
+</section>
+<section id="overview" class="view">
+  <div class="stats">
+    <article class="stat primary"><span class="statlabel">Gelesene Wörter</span><strong id="words">0</strong><small id="word-caption">in diesem Lesejahr</small></article>
+    <article class="stat"><span class="statlabel">Beendete Fics</span><strong id="finished">0</strong><small>inkl. Re-Reads</small></article>
+    <article class="stat"><span class="statlabel">Buchäquivalente</span><strong id="books">0</strong><small>à 80.000 Wörter</small></article>
+    <article class="stat"><span class="statlabel">Lesetage</span><strong id="days">0</strong><small>mit einem Eintrag</small></article>
+  </div>
+  <button class="writing-overview" data-goto="writing"><span><span class="writing-overview-label">Dein Schreibjahr</span><strong id="overview-written">0</strong><small>geschriebene Wörter</small></span><span class="linkbtn">Schreibtracker öffnen</span></button>
+  <div class="dashboard">
+    <div class="insights">
+      <section class="panel goal"><div class="panelhead"><div><h2>Dein Leseziel</h2><p>Ein Wort nach dem anderen.</p></div><button id="goal-edit" class="linkbtn">Ziel ändern</button></div><div class="goalnums"><strong id="goal-pct">0%</strong><span id="goal-detail">0 von 5.000.000 Wörtern</span></div><div class="progress" role="progressbar" aria-label="Fortschritt Leseziel" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="goal-bar"></div></div></section>
+      <section class="panel"><div class="panelhead"><div><h2>Deine Lesemonate</h2><p>Wörter pro Monat</p></div><span class="pill" id="chart-year">2027</span></div><div id="chart" class="chart" aria-label="Monatliche Wortanzahl"></div><div class="chartsummary"><span id="best-month">Noch keine Lesemonate erfasst.</span><span id="daily-avg"></span></div></section>
+      <section class="panel"><div class="panelhead"><div><h2>Zuletzt gelesen</h2><p>Deine letzten Einträge</p></div><button class="linkbtn" data-goto="library">Alle anzeigen</button></div><div id="recent" class="records"></div></section>
+    </div>
+    <section class="panel entry" id="entry-panel">
+      <div class="panelhead"><div><p class="eyebrow">READ. LOG. REPEAT.</p><h2 id="form-title">Lesen festhalten</h2><p>Nur die gelesenen Wörter sind Pflicht.</p></div><span class="inkmark" aria-hidden="true">✦</span></div>
+      <form id="entry-form">
+        <label for="word-input">Gelesene Wörter *</label><input id="word-input" name="words" type="number" step="1" min="1" max="1000000000" inputmode="numeric" placeholder="z. B. 25000" required>
+        <label for="fic-title">Titel</label><input id="fic-title" name="title" placeholder="Name der Fanfiction" maxlength="300">
+        <label for="date">Lesedatum</label><input type="date" id="date" name="date" required>
+        <label for="status">Lesestatus</label><select id="status" name="status"><option value="finished">Fic beendet</option><option value="partial">Weitergelesen / angefangen</option><option value="reread">Re-Read beendet</option><option value="dnf">Abgebrochen</option></select>
+        <p class="hint">Bei mehreren Lesetagen nur die jeweils neu gelesenen Wörter eintragen.</p>
+        <details id="more"><summary>Fandom, Ship, Bewertung &amp; Link</summary>
+          <label for="fandom">Fandom</label><input id="fandom" name="fandom" list="fandoms" placeholder="z. B. Star Trek" maxlength="160"><datalist id="fandoms"><option>Star Trek</option><option>Marvel</option><option>Harry Potter</option><option>DC</option><option>Criminal Minds</option><option>Glee</option></datalist>
+          <label for="ship">Ship</label><input id="ship" name="ship" list="ships" placeholder="z. B. Kirk/Spock" maxlength="160"><datalist id="ships"><option>Spirk</option><option>Prongsfoot</option></datalist>
+          <label for="author">Autor:in</label><input id="author" name="author" placeholder="AO3-Username" maxlength="160">
+          <label for="url">AO3-Link</label><input id="url" name="url" type="url" placeholder="https://archiveofourown.org/works/…" maxlength="1500">
+          <label for="rating">Deine Bewertung</label><select id="rating" name="rating"><option value="">Keine Bewertung</option><option value="5">★★★★★ · 5/5</option><option value="4">★★★★ · 4/5</option><option value="3">★★★ · 3/5</option><option value="2">★★ · 2/5</option><option value="1">★ · 1/5</option></select>
+          <label for="notes">Notiz / Lieblingsmoment</label><textarea id="notes" name="notes" placeholder="Was bleibt hängen?" maxlength="3000" rows="3"></textarea>
+        </details>
+        <button type="submit" class="mainbtn" id="save">Eintrag speichern</button><button type="button" class="secondary hidden" id="cancel-edit">Bearbeiten abbrechen</button>
+      </form>
+      <p class="privacy-note">Deine Einträge bleiben in diesem Browser.</p>
+    </section>
+  </div>
+</section>
+<section id="library" class="view hidden">
+  <section class="panel"><div class="panelhead"><div><h2 id="library-title">Dein Lesetagebuch</h2><p id="library-count">0 Einträge</p></div><button class="mainbtn compact" id="new-entry">+ Eintrag</button></div><div class="filterrow"><input id="search" type="search" placeholder="Titel, Fandom oder Ship suchen…" aria-label="Einträge suchen"><select id="filter" aria-label="Lesestatus filtern"><option value="">Alle Status</option><option value="finished">Beendet</option><option value="partial">Weitergelesen</option><option value="reread">Re-Read</option><option value="dnf">Abgebrochen</option></select><select id="sort" aria-label="Einträge sortieren"><option value="newest">Neueste zuerst</option><option value="longest">Meiste Wörter</option><option value="rating">Beste Bewertung</option></select></div><div id="all-records" class="records"></div></section>
+</section>
+<section id="writing" class="view hidden">
+  <div class="stats">
+    <article class="stat writing-primary"><span class="statlabel">Geschriebene Wörter</span><strong id="written">0</strong><small id="writing-year-caption">im Jahr 2027</small></article>
+    <article class="stat"><span class="statlabel">Schreibsessions</span><strong id="writing-sessions">0</strong><small>erfasste Einträge</small></article>
+    <article class="stat"><span class="statlabel">Schreibtage</span><strong id="writing-days">0</strong><small>mit einem Eintrag</small></article>
+    <article class="stat"><span class="statlabel">Ø pro Schreibtag</span><strong id="writing-average">0</strong><small>Wörter</small></article>
+  </div>
+  <div class="dashboard">
+    <div class="insights">
+      <section class="panel goal"><div class="panelhead"><div><h2>Dein Schreibziel</h2><p>Deine eigenen Geschichten nehmen Form an.</p></div><button id="writing-goal-edit" class="linkbtn">Ziel ändern</button></div><div class="goalnums"><strong id="writing-goal-pct">0%</strong><span id="writing-goal-detail">0 von 100.000 Wörtern</span></div><div class="progress writing-progress" role="progressbar" aria-label="Fortschritt Schreibziel" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="writing-goal-bar"></div></div></section>
+      <section class="panel"><div class="panelhead"><div><h2>Deine Schreibmonate</h2><p>Neue Wörter pro Monat</p></div><span class="pill" id="writing-chart-year">2027</span></div><div id="writing-chart" class="chart writing-chart" aria-label="Monatliche geschriebene Wörter"></div><div class="chartsummary"><span id="writing-best-month">Noch keine Schreibmonate erfasst.</span><span id="writing-best-day"></span></div></section>
+      <section class="panel"><h2>Deine Projekte</h2><div id="writing-projects" class="ranking writing-ranking"></div></section>
+    </div>
+    <section class="panel entry" id="writing-entry-panel">
+      <div class="panelhead"><div><h2 id="writing-form-title">Schreiben festhalten</h2><p>Logge deine neu geschriebenen Wörter.</p></div><span class="writing-mark" aria-hidden="true">✎</span></div>
+      <form id="writing-form">
+        <label for="written-input">Neu geschriebene Wörter *</label><input id="written-input" name="words" type="number" step="1" min="1" max="1000000000" inputmode="numeric" placeholder="z. B. 1500" required>
+        <label for="writing-project">Titel / Projekt</label><input id="writing-project" name="project" list="writing-project-options" placeholder="Name deiner Geschichte" maxlength="300"><datalist id="writing-project-options"></datalist>
+        <label for="writing-date">Schreibdatum</label><input type="date" id="writing-date" name="date" required>
+        <details id="writing-more"><summary>Fandom, Kapitel &amp; Notiz</summary>
+          <label for="writing-fandom">Fandom</label><input id="writing-fandom" name="fandom" list="fandoms" placeholder="z. B. Star Trek" maxlength="160">
+          <label for="writing-chapter">Kapitel / Szene</label><input id="writing-chapter" name="chapter" placeholder="z. B. Kapitel 3" maxlength="160">
+          <label for="writing-notes">Notiz</label><textarea id="writing-notes" name="notes" placeholder="Was hast du heute geschrieben?" maxlength="3000" rows="3"></textarea>
+        </details>
+        <button type="submit" class="mainbtn writing-save" id="writing-save">Schreibsession speichern</button><button type="button" class="secondary hidden" id="writing-cancel">Bearbeiten abbrechen</button>
+      </form>
+      <p class="privacy-note">Schreib- und Lesewörter werden getrennt gespeichert.</p>
+    </section>
+  </div>
+  <section class="panel writing-log"><div class="panelhead"><div><h2>Schreibtagebuch</h2><p id="writing-count">0 Einträge</p></div><button class="linkbtn" id="writing-csv-export">CSV exportieren</button></div><input id="writing-search" type="search" placeholder="Projekt, Fandom oder Notiz suchen…" aria-label="Schreibsessions suchen"><div id="writing-records" class="records"></div></section>
+</section>
+<section id="wrapped" class="view hidden">
+  <div class="wrapped-hero"><p class="eyebrow">THE STORIES THAT STAYED WITH YOU</p><h2 id="wrap-title">Dein 2027 in Worten.</h2><strong id="wrap-words">0</strong><p>gelesene Wörter</p><span id="wrap-books">0 Buchäquivalente</span></div>
+  <div class="wrapgrid"><section class="panel"><h2>Deine Fandoms</h2><div id="fandom-rank" class="ranking"></div></section><section class="panel"><h2>Deine Ships</h2><div id="ship-rank" class="ranking"></div></section><section class="panel"><h2>Deine Lese-Highlights</h2><div id="highlights"></div></section><section class="panel"><h2>Dein Jahr in Zahlen</h2><div id="wrap-details"></div></section></div>
+  <section class="panel writing-wrapped"><div class="panelhead"><div><h2>Dein Writing Wrapped</h2><p>Geschichten, die du selbst geschrieben hast</p></div><span class="writing-mark" aria-hidden="true">✎</span></div><div class="writing-wrap-total"><strong id="wrap-written">0</strong><span>geschriebene Wörter</span></div><div id="writing-wrap-details"></div></section>
+  <button id="copy-wrap" class="secondary">Jahresrückblick kopieren</button>
+</section>
+<footer>Made for Juu <span>♥</span> <button class="linkbtn" id="footer-backup">Backup &amp; Export</button></footer>
+</main>
+<dialog id="settings-dialog"><div class="dialoghead"><h2>Deine Einstellungen</h2><button class="icon" data-close="settings-dialog" aria-label="Schließen">×</button></div><form id="goal-form"><label for="goal-input">Wortziel für das ausgewählte Jahr</label><input id="goal-input" type="number" min="1" max="1000000000" step="1" inputmode="numeric" required><button class="mainbtn" type="submit">Leseziel speichern</button></form><hr><h3>Deine Daten sichern</h3><p class="hint">Lese- und Schreibeinträge werden lokal gespeichert, nicht mit anderen Geräten synchronisiert. Bei einem Browserwechsel oder dem Löschen von Browserdaten brauchst du ein Backup.</p><div class="backup-actions"><button class="secondary" id="json-export">Alle Einträge sichern (JSON)</button><button class="secondary" id="csv-export">Leseliste exportieren (CSV)</button><button class="secondary" id="import-button">Backup importieren</button><input id="import-file" type="file" accept=".json,application/json" hidden></div></dialog>
+<dialog id="writing-goal-dialog"><div class="dialoghead"><h2>Dein Schreibziel</h2><button class="icon" data-close="writing-goal-dialog" aria-label="Schließen">×</button></div><form id="writing-goal-form"><label for="writing-goal-input">Wortziel für das ausgewählte Jahr</label><input id="writing-goal-input" type="number" min="1" max="1000000000" step="1" inputmode="numeric" required><button class="mainbtn writing-save" type="submit">Schreibziel speichern</button></form></dialog>
+<div id="toast" role="status" aria-live="polite"></div>
+</body></html>

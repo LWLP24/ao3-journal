@@ -1,4 +1,4 @@
-import Fastify from "fastify";
+import Fastify, { LogController } from "fastify";
 import { readFile } from "node:fs/promises";
 import { pool } from "./db.js";
 import { cookies, hash, token, verifyPassword, hashPassword } from "./security.js";
@@ -11,9 +11,8 @@ if (publicUrl.origin !== baseUrl || !["http:", "https:"].includes(publicUrl.prot
 if (publicUrl.protocol !== "https:" && !["localhost", "127.0.0.1", "::1", "[::1]"].includes(publicUrl.hostname)) throw new Error("PUBLIC_URL requires HTTPS outside localhost");
 if (!process.env.DATABASE_URL) throw new Error("DATABASE_URL fehlt");
 const secure = publicUrl.protocol === "https:";
-const app = Fastify({ logger: { level: process.env.LOG_LEVEL || "info", redact: ["req.headers.cookie", "req.headers.authorization"] }, bodyLimit: 30000000, trustProxy: process.env.TRUSTED_PROXY || false });
-// Account-link forms carry no fields. Parse their normal browser form content type.
-app.addContentTypeParser("application/x-www-form-urlencoded", { parseAs: "string" }, (_request, body, done) => done(null, body));
+// Callback URLs contain authorization codes and must never be logged.
+const app = Fastify({ logger: { level: process.env.LOG_LEVEL || "info", redact: ["req.headers.cookie", "req.headers.authorization"] }, logController: new LogController({ disableRequestLogging: true }), bodyLimit: 30000000, trustProxy: process.env.TRUSTED_PROXY || false });
 const sessionCookie = (value, maxAge) => `journal_session=${value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${secure ? "; Secure" : ""}`;
 const oauthCookie = (value, maxAge) => `journal_oauth=${value}; Path=/auth/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${secure ? "; Secure" : ""}`;
 
@@ -97,7 +96,7 @@ app.post("/auth/:provider/link", async (req, reply) => {
   try {
     const result = await beginOAuth(req.params.provider, baseUrl, user);
     reply.header("Set-Cookie", oauthCookie(result.state, 600));
-    return reply.redirect(result.url);
+    return { url: result.url };
   } catch { return reply.code(404).send("Anbieter nicht verfügbar"); }
 });
 app.get("/auth/:provider/callback", async (req, reply) => {

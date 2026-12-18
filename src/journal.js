@@ -9,7 +9,8 @@ async function ensure(client, userId) {
 }
 
 async function readKind(client, userId, kind, revision) {
-  const entries = (await client.query(`SELECT data FROM ${tables[kind]} WHERE user_id=$1 ORDER BY position, id`, [userId])).rows.map(r => r.data);
+  const cleanRecord = kind === "reading" ? readingRecord : writingRecord;
+  const entries = (await client.query(`SELECT data FROM ${tables[kind]} WHERE user_id=$1 ORDER BY position, id`, [userId])).rows.map(r => cleanRecord(r.data));
   const goalRows = await client.query("SELECT year, words FROM goals WHERE user_id=$1 AND kind=$2 ORDER BY year", [userId, kind]);
   return { entries, goals: Object.fromEntries(goalRows.rows.map(r => [r.year, r.words])), revision };
 }

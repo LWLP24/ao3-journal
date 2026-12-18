@@ -27,14 +27,19 @@ async function bootstrap() {
   const names = { google: "Google", microsoft: "Microsoft", facebook: "Facebook" };
   for (const name of available.providers) {
     if (account.providers.includes(name)) continue;
-    const form = document.createElement("form");
-    form.method = "post";
-    form.action = `/auth/${name}/link`;
     const button = document.createElement("button");
     button.className = "secondary";
     button.textContent = `${names[name]} verknüpfen`;
-    form.append(button);
-    document.querySelector("#account-providers").append(form);
+    button.addEventListener("click", async () => {
+      try {
+        const response = await fetch(`/auth/${name}/link`, { method: "POST" });
+        if (!response.ok) throw new Error();
+        location.href = (await response.json()).url;
+      } catch {
+        alert("Verknüpfung konnte nicht gestartet werden.");
+      }
+    });
+    document.querySelector("#account-providers").append(button);
   }
   document.querySelector("#logout").addEventListener("click", async () => {
     const response = await fetch("/api/logout", { method: "POST" });

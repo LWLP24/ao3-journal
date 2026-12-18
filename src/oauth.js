@@ -34,6 +34,7 @@ export async function beginOAuth(name, baseUrl, linkUserId = null) {
   const c = provider(name);
   const state = token();
   const verifier = c.pkce ? token() : null;
+  await pool.query("DELETE FROM oauth_attempts WHERE expires_at < now()");
   await pool.query("INSERT INTO oauth_attempts(state_hash,provider,verifier,link_user_id,expires_at) VALUES($1,$2,$3,$4,now()+interval '10 minutes')", [hash(state), name, verifier, linkUserId]);
   const url = new URL(c.authorize);
   const params = {
@@ -83,7 +84,11 @@ export async function finishOAuth(name, baseUrl, state, code, cookieState, curre
     const identity = await client.query("SELECT user_id FROM identities WHERE provider=$1 AND issuer=$2 AND subject=$3", [name, name, subject]);
     if (attempt.link_user_id) {
       if (identity.rowCount && identity.rows[0].user_id !== attempt.link_user_id) throw new Error("Dieser Login ist bereits verknüpft");
-      await client.query("INSERT INTO identities(provider,issuer,subject,user_id) VALUES($1,$2,$3,$4) ON CONFLICT DO NOTHING", [name, name, subject, attempt.link_user_id]);
+      const inserted = await client.query("INSERT INTO identities(provider,issuer,subject,user_id) VALUES($1,$2,$3,$4) ON CONFLICT DO NOTHING RETURNING user_id", [name, name, subject, attempt.link_user_id]);
+      if (!inserted.rowCount) {
+        const existing = await client.query("SELECT user_id FROM identities WHERE provider=$1 AND issuer=$2 AND subject=$3", [name, name, subject]);
+        if (existing.rows[0]?.user_id !== attempt.link_user_id) throw new Error("Dieser Login ist bereits verknüpft");
+      }
       return attempt.link_user_id;
     }
     if (identity.rowCount) return identity.rows[0].user_id;

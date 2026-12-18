@@ -15,11 +15,20 @@ document.querySelector("#login-form").addEventListener("submit", async event => 
 });
 fetch("/api/auth/providers").then(response => response.json()).then(({ providers }) => {
   const names = { google: "Google", microsoft: "Microsoft", facebook: "Facebook" };
-  for (const name of providers) {
+  for (const name of ["google", "facebook", "microsoft"]) {
+    if (!providers.includes(name)) continue;
     const link = document.createElement("a");
-    link.className = "secondary login-provider";
+    link.className = "login-provider";
     link.href = `/auth/${name}`;
-    link.textContent = `Mit ${names[name]} anmelden`;
+    link.setAttribute("aria-label", `Mit ${names[name]} anmelden`);
+    link.title = `Mit ${names[name]} anmelden`;
+    const icon = document.createElement("img");
+    icon.src = `/assets/${name}.svg`;
+    icon.alt = "";
+    icon.width = 28;
+    icon.height = 28;
+    link.append(icon);
     document.querySelector("#providers").append(link);
   }
+  document.querySelector("#sso-section").hidden = !document.querySelector("#providers").hasChildNodes();
 }).catch(() => { error.textContent = "Anmeldeanbieter konnten nicht geladen werden."; });

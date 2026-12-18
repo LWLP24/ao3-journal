@@ -232,7 +232,10 @@ const staticFiles = {
   "/bootstrap.js": ["bootstrap.js", "text/javascript; charset=utf-8"],
   "/app.js": ["app.js", "text/javascript; charset=utf-8"],
   "/writing.js": ["writing.js", "text/javascript; charset=utf-8"],
-  "/style.css": ["style.css", "text/css; charset=utf-8"]
+  "/style.css": ["style.css", "text/css; charset=utf-8"],
+  "/assets/google.svg": ["assets/google.svg", "image/svg+xml"],
+  "/assets/facebook.svg": ["assets/facebook.svg", "image/svg+xml"],
+  "/assets/microsoft.svg": ["assets/microsoft.svg", "image/svg+xml"]
 };
 for (const [route, [file, type]] of Object.entries(staticFiles)) {
   app.get(route, async (_, reply) => reply.type(type).header("Cache-Control", "no-cache").send(await readFile(new URL(`../public/${file}`, import.meta.url))));

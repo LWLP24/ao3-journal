@@ -20,7 +20,7 @@ test("PostgreSQL: authentication, isolation, import and conflict detection", { s
   const passwordHash = await hashPassword(password);
   const base = "http://localhost:18347";
   const server = spawn(process.execPath, ["src/server.js"], {
-    env: { ...process.env, DATABASE_URL: database, PUBLIC_URL: base, PORT: "18347", LOG_LEVEL: "silent", GOOGLE_CLIENT_ID: "test-client", GOOGLE_CLIENT_SECRET: "test-secret", ALLOW_REGISTRATION: "false", ADMIN_EMAILS: adminEmail, ALLOWED_EMAILS: `${localEmail},${socialEmail}` },
+    env: { ...process.env, DATABASE_URL: database, PUBLIC_URL: base, PORT: "18347", LOG_LEVEL: "silent", GOOGLE_CLIENT_ID: "test-client", GOOGLE_CLIENT_SECRET: "test-secret", MICROSOFT_CLIENT_ID: "", MICROSOFT_CLIENT_SECRET: "", FACEBOOK_APP_ID: "", FACEBOOK_APP_SECRET: "", ALLOW_REGISTRATION: "false", ADMIN_EMAILS: adminEmail, ALLOWED_EMAILS: `${localEmail},${socialEmail}` },
     stdio: "inherit"
   });
   try {
@@ -33,6 +33,13 @@ test("PostgreSQL: authentication, isolation, import and conflict detection", { s
     }
     assert.ok(ready, "server did not start");
     const request = (path, options = {}) => fetch(base + path, { redirect: "manual", ...options, headers: { origin: base, ...options.headers } });
+    assert.deepEqual((await (await request("/api/auth/providers")).json()).providers, ["google"]);
+    for (const name of ["google", "facebook", "microsoft"]) {
+      const icon = await request(`/assets/${name}.svg`);
+      assert.equal(icon.status, 200);
+      assert.match(icon.headers.get("content-type"), /^image\/svg\+xml/);
+      assert.match(await icon.text(), /<svg/);
+    }
     const login = async username => {
       const response = await request("/api/login", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ username, password }) });
       assert.equal(response.status, 200);

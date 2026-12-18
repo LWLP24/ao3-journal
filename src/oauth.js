@@ -1,6 +1,7 @@
-import { createHash, randomUUID } from "node:crypto";
+import { createHash } from "node:crypto";
 import { pool, transaction } from "./db.js";
 import { hash, token } from "./security.js";
+import { beginSocial } from "./registration.js";
 
 const config = {
   google: {
@@ -80,7 +81,7 @@ export async function finishOAuth(name, baseUrl, state, code, cookieState, curre
   const subject = name === "facebook" ? profile.id : profile.sub;
   if (typeof subject !== "string" || !subject || subject.length > 512) throw new Error("Keine Benutzerkennung");
   // The subject comes from the provider's authenticated userinfo endpoint, not browser input.
-  return transaction(async client => {
+  const resolved = await transaction(async client => {
     const identity = await client.query("SELECT user_id FROM identities WHERE provider=$1 AND issuer=$2 AND subject=$3", [name, name, subject]);
     if (attempt.link_user_id) {
       if (identity.rowCount && identity.rows[0].user_id !== attempt.link_user_id) throw new Error("Dieser Login ist bereits verknüpft");
@@ -89,13 +90,10 @@ export async function finishOAuth(name, baseUrl, state, code, cookieState, curre
         const existing = await client.query("SELECT user_id FROM identities WHERE provider=$1 AND issuer=$2 AND subject=$3", [name, name, subject]);
         if (existing.rows[0]?.user_id !== attempt.link_user_id) throw new Error("Dieser Login ist bereits verknüpft");
       }
-      return attempt.link_user_id;
+      return { userId: attempt.link_user_id };
     }
-    if (identity.rowCount) return identity.rows[0].user_id;
-    if (process.env.ALLOW_REGISTRATION !== "true") throw new Error("Registrierung ist deaktiviert");
-    const userId = randomUUID();
-    await client.query("INSERT INTO users(id) VALUES($1)", [userId]);
-    await client.query("INSERT INTO identities(provider,issuer,subject,user_id) VALUES($1,$2,$3,$4)", [name, name, subject, userId]);
-    return userId;
+    if (identity.rowCount) return { userId: identity.rows[0].user_id };
+    return { newIdentity: true };
   });
+  return resolved.newIdentity ? { pending: await beginSocial(name, subject) } : resolved;
 }

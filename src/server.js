@@ -4,6 +4,9 @@ import { pool } from "./db.js";
 import { cookies, hash, token, verifyPassword, hashPassword } from "./security.js";
 import { availableProviders, beginOAuth, finishOAuth } from "./oauth.js";
 import { getBackup, getJournal, importBackup, replaceKind } from "./journal.js";
+import { isAdmin, normalizeEmail } from "./policy.js";
+import { beginLocal, completeRegistration, sendSocialConfirmation } from "./registration.js";
+import { randomUUID } from "node:crypto";
 
 const baseUrl = (process.env.PUBLIC_URL || "http://localhost:3000").replace(/\/$/, "");
 const publicUrl = new URL(baseUrl);
@@ -15,6 +18,7 @@ const secure = publicUrl.protocol === "https:";
 const app = Fastify({ logger: { level: process.env.LOG_LEVEL || "info", redact: ["req.headers.cookie", "req.headers.authorization"] }, logController: new LogController({ disableRequestLogging: true }), bodyLimit: 30000000, trustProxy: process.env.TRUSTED_PROXY || false });
 const sessionCookie = (value, maxAge) => `journal_session=${value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${secure ? "; Secure" : ""}`;
 const oauthCookie = (value, maxAge) => `journal_oauth=${value}; Path=/auth/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${secure ? "; Secure" : ""}`;
+const pendingCookie = (value, maxAge) => `journal_pending=${value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${secure ? "; Secure" : ""}`;
 
 app.addHook("onRequest", async (req, reply) => {
   reply.header("X-Content-Type-Options", "nosniff");
@@ -28,7 +32,7 @@ app.addHook("onRequest", async (req, reply) => {
 async function currentUser(req) {
   const session = cookies(req.headers.cookie).journal_session;
   if (!session || session.length > 200) return null;
-  const result = await pool.query("SELECT user_id FROM sessions WHERE token_hash=$1 AND expires_at>now()", [hash(session)]);
+  const result = await pool.query("SELECT sessions.user_id FROM sessions JOIN users ON users.id=sessions.user_id WHERE sessions.token_hash=$1 AND sessions.expires_at>now() AND users.active", [hash(session)]);
   return result.rows[0]?.user_id || null;
 }
 
@@ -39,6 +43,8 @@ async function requireUser(req, reply) {
 }
 
 async function setSession(reply, userId) {
+  const account = await pool.query("SELECT active FROM users WHERE id=$1", [userId]);
+  if (!account.rows[0]?.active) throw new Error("Konto nicht verfügbar");
   const value = token();
   await pool.query("INSERT INTO sessions(token_hash,user_id,expires_at) VALUES($1,$2,now()+interval '30 days')", [hash(value), userId]);
   reply.header("Set-Cookie", sessionCookie(value, 30 * 24 * 60 * 60));
@@ -64,16 +70,16 @@ app.get("/api/me", async (req, reply) => {
   const user = await requireUser(req, reply);
   if (!user) return;
   const identities = await pool.query("SELECT provider FROM identities WHERE user_id=$1 ORDER BY provider", [user]);
-  const account = await pool.query("SELECT username, password_hash IS NOT NULL AS local FROM users WHERE id=$1", [user]);
-  return { username: account.rows[0].username, local: account.rows[0].local, providers: identities.rows.map(r => r.provider) };
+  const account = await pool.query("SELECT username,email,email_verified,active,password_hash IS NOT NULL AS local FROM users WHERE id=$1", [user]);
+  return { username: account.rows[0].username, email: account.rows[0].email, local: account.rows[0].local, admin: isAdmin(account.rows[0]), providers: identities.rows.map(r => r.provider) };
 });
 app.post("/api/login", async (req, reply) => {
   if (limited(req.ip)) return reply.code(429).send({ error: "Zu viele Versuche. Bitte später erneut versuchen." });
   const username = typeof req.body?.username === "string" ? req.body.username.trim().toLowerCase().slice(0, 254) : "";
   const password = req.body?.password;
-  const result = await pool.query("SELECT id,password_hash FROM users WHERE username=$1", [username]);
+  const result = await pool.query("SELECT id,password_hash,active FROM users WHERE username=$1", [username]);
   const valid = await verifyPassword(password, result.rows[0]?.password_hash || dummyPasswordHash);
-  if (!result.rows[0] || !valid) return reply.code(401).send({ error: "Anmeldung fehlgeschlagen" });
+  if (!result.rows[0]?.active || !valid) return reply.code(401).send({ error: "Anmeldung fehlgeschlagen" });
   await setSession(reply, result.rows[0].id);
   return { ok: true };
 });
@@ -101,8 +107,12 @@ app.post("/auth/:provider/link", async (req, reply) => {
 });
 app.get("/auth/:provider/callback", async (req, reply) => {
   try {
-    const user = await finishOAuth(req.params.provider, baseUrl, req.query.state, req.query.code, cookies(req.headers.cookie).journal_oauth, await currentUser(req));
-    await setSession(reply, user);
+    const result = await finishOAuth(req.params.provider, baseUrl, req.query.state, req.query.code, cookies(req.headers.cookie).journal_oauth, await currentUser(req));
+    if (result.pending) {
+      reply.header("Set-Cookie", [pendingCookie(result.pending, 1800), oauthCookie("", 0)]);
+      return reply.redirect("/social-register.html");
+    }
+    await setSession(reply, result.userId);
     const session = reply.getHeader("Set-Cookie");
     reply.header("Set-Cookie", [session, oauthCookie("", 0)]);
     return reply.redirect("/");
@@ -111,6 +121,68 @@ app.get("/auth/:provider/callback", async (req, reply) => {
     reply.header("Set-Cookie", oauthCookie("", 0));
     return reply.redirect("/login.html?error=oauth");
   }
+});
+app.post("/api/register", async (req, reply) => {
+  if (limited(req.ip)) return reply.code(429).send({ error: "Zu viele Versuche" });
+  try { await beginLocal(req.body?.email, baseUrl); }
+  catch { return reply.code(503).send({ error: "E-Mail-Versand nicht verfügbar" }); }
+  return { ok: true };
+});
+app.post("/api/social/email", async (req, reply) => {
+  if (limited(req.ip)) return reply.code(429).send({ error: "Zu viele Versuche" });
+  try { await sendSocialConfirmation(cookies(req.headers.cookie).journal_pending, req.body?.email, baseUrl); }
+  catch { return reply.code(503).send({ error: "E-Mail-Versand nicht verfügbar" }); }
+  return { ok: true };
+});
+app.post("/api/register/complete", async (req, reply) => {
+  if (limited(req.ip)) return reply.code(429).send({ error: "Zu viele Versuche" });
+  try {
+    const pending = req.body?.social === true ? cookies(req.headers.cookie).journal_pending : null;
+    const user = await completeRegistration({ confirmation: req.body?.token, password: req.body?.password, pending });
+    await setSession(reply, user);
+    const session = reply.getHeader("Set-Cookie");
+    reply.header("Set-Cookie", [session, pendingCookie("", 0)]);
+    return { ok: true };
+  } catch {
+    return reply.code(400).send({ error: "Bestätigung fehlgeschlagen. Der Link ist ungültig, abgelaufen oder das Konto existiert bereits." });
+  }
+});
+
+async function requireAdmin(req, reply) {
+  const user = await requireUser(req, reply);
+  if (!user) return null;
+  const account = (await pool.query("SELECT email,email_verified,active FROM users WHERE id=$1", [user])).rows[0];
+  if (!isAdmin(account)) { reply.code(403).send({ error: "Keine Berechtigung" }); return null; }
+  return user;
+}
+app.get("/api/admin/users", async (req, reply) => {
+  if (!await requireAdmin(req, reply)) return;
+  const result = await pool.query("SELECT id,username,email,email_verified,active,created_at FROM users ORDER BY created_at");
+  return { users: result.rows };
+});
+app.post("/api/admin/users", async (req, reply) => {
+  if (!await requireAdmin(req, reply)) return;
+  const email = normalizeEmail(req.body?.email);
+  if (!email) return reply.code(400).send({ error: "Ungültige E-Mail-Adresse" });
+  try {
+    const password = await hashPassword(req.body?.password);
+    // Administrator explicitly provisions this local account; no auto-linking.
+    await pool.query("INSERT INTO users(id,username,password_hash,email,email_verified) VALUES($1,$2,$3,$2,true)", [randomUUID(), email, password]);
+    return { ok: true };
+  } catch {
+    return reply.code(400).send({ error: "Konto konnte nicht angelegt werden; E-Mail und Passwort prüfen." });
+  }
+});
+app.post("/api/admin/users/:id/active", async (req, reply) => {
+  const admin = await requireAdmin(req, reply);
+  if (!admin) return;
+  if (req.params.id === admin || typeof req.body?.active !== "boolean") return reply.code(400).send({ error: "Ungültige Änderung" });
+  try {
+    const result = await pool.query("UPDATE users SET active=$2 WHERE id=$1 RETURNING id", [req.params.id, req.body.active]);
+    if (!result.rowCount) return reply.code(404).send({ error: "Konto nicht gefunden" });
+    if (!req.body.active) await pool.query("DELETE FROM sessions WHERE user_id=$1", [req.params.id]);
+    return { ok: true };
+  } catch { return reply.code(400).send({ error: "Ungültige Änderung" }); }
 });
 app.get("/api/journal", async (req, reply) => {
   const user = await requireUser(req, reply);
@@ -146,6 +218,12 @@ const staticFiles = {
   "/": ["index.html", "text/html; charset=utf-8"],
   "/login.html": ["login.html", "text/html; charset=utf-8"],
   "/login.js": ["login.js", "text/javascript; charset=utf-8"],
+  "/register.html": ["register.html", "text/html; charset=utf-8"],
+  "/social-register.html": ["social-register.html", "text/html; charset=utf-8"],
+  "/confirm.html": ["confirm.html", "text/html; charset=utf-8"],
+  "/registration.js": ["registration.js", "text/javascript; charset=utf-8"],
+  "/admin.html": ["admin.html", "text/html; charset=utf-8"],
+  "/admin.js": ["admin.js", "text/javascript; charset=utf-8"],
   "/bootstrap.js": ["bootstrap.js", "text/javascript; charset=utf-8"],
   "/app.js": ["app.js", "text/javascript; charset=utf-8"],
   "/writing.js": ["writing.js", "text/javascript; charset=utf-8"],

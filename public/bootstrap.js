@@ -25,6 +25,7 @@ async function bootstrap() {
     fetch("/api/me").then(r => r.json())
   ]);
   const names = { google: "Google", microsoft: "Microsoft", facebook: "Facebook" };
+  if (account.admin) document.querySelector("#admin-link").classList.remove("hidden");
   for (const name of available.providers) {
     if (account.providers.includes(name)) continue;
     const button = document.createElement("button");

@@ -17,3 +17,13 @@ export function mayRegister(email) {
 export function isAdmin(user) {
   return !!user?.email_verified && user.active === true && list(process.env.ADMIN_EMAILS).has(normalizeEmail(user.email));
 }
+
+// Google is authoritative for Gmail and Google-hosted Workspace addresses.
+// Other email domains may have changed owner since Google first verified them.
+export function googleEmailIsAuthoritative(profile) {
+  const email = normalizeEmail(profile?.email);
+  if (!email || profile.email_verified !== true) return false;
+  const domain = email.slice(email.lastIndexOf("@") + 1);
+  if (domain === "gmail.com") return true;
+  return typeof profile.hd === "string" && profile.hd.toLowerCase() === domain;
+}

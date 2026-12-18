@@ -1,8 +1,8 @@
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { pool, transaction } from "./db.js";
 import { hash, token } from "./security.js";
 import { beginSocial } from "./registration.js";
-import { normalizeEmail } from "./policy.js";
+import { googleEmailIsAuthoritative, mayRegister, normalizeEmail } from "./policy.js";
 
 const config = {
   google: {
@@ -94,6 +94,15 @@ export async function finishOAuth(name, baseUrl, state, code, cookieState, curre
       return { userId: attempt.link_user_id };
     }
     if (identity.rowCount) return { userId: identity.rows[0].user_id };
+    if (name === "google" && googleEmailIsAuthoritative(profile)) {
+      const email = normalizeEmail(profile.email);
+      if (!mayRegister(email)) throw new Error("Registrierung ist deaktiviert");
+      const userId = randomUUID();
+      // Do not link a Google identity to an existing account solely by email.
+      await client.query("INSERT INTO users(id,email,email_verified) VALUES($1,$2,true)", [userId, email]);
+      await client.query("INSERT INTO identities(provider,issuer,subject,user_id) VALUES($1,$1,$2,$3)", [name, subject, userId]);
+      return { userId };
+    }
     return { newIdentity: true };
   });
   if (!resolved.newIdentity) return resolved;

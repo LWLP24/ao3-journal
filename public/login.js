@@ -1,6 +1,6 @@
 "use strict";
 const error = document.querySelector("#login-error");
-if (new URLSearchParams(location.search).has("error")) error.textContent = "Die Anmeldung war nicht erfolgreich oder die Registrierung ist geschlossen.";
+if (new URLSearchParams(location.search).has("error")) error.textContent = "Anmeldung nicht möglich. Prüfe die Registrierungsfreigabe. Falls bereits ein Konto existiert, melde dich damit an und verknüpfe den Anbieter in den Einstellungen.";
 document.querySelector("#login-form").addEventListener("submit", async event => {
   event.preventDefault();
   error.textContent = "";

@@ -1,0 +1,15 @@
+# Local-only overlay; enabled through COMPOSE_FILE in the local .env.
+services:
+  app:
+    ports:
+      - "127.0.0.1:3000:3000"
+    labels:
+      traefik.enable: "false"
+    environment:
+      LOCAL_ADMIN_USERNAME: ${LOCAL_ADMIN_USERNAME:-}
+      LOCAL_ADMIN_EMAIL: ${LOCAL_ADMIN_EMAIL:-}
+      LOCAL_ADMIN_PASSWORD: ${LOCAL_ADMIN_PASSWORD:-}
+
+networks:
+  # Keep a Compose-managed outbound network for Google OAuth; no Traefik needed.
+  proxy: !override {}

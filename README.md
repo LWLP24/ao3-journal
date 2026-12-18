@@ -22,6 +22,14 @@ Voraussetzungen: Docker Compose, ein vorhandenes Docker-Netzwerk für Traefik, D
 
 Die App läuft im Container als nicht privilegierter Benutzer. Das Docker-Volume ist **kein Backup**. Erstelle regelmäßig externe, verschlüsselte PostgreSQL-Backups und teste deren Wiederherstellung. Ein JSON-Export pro Benutzer ersetzt weder Konten- noch Datenbank-Backups.
 
+### Lokaler Test ohne Traefik
+
+Für einen lokalen Test kann die ignorierte `.env` `COMPOSE_FILE=compose.yml:compose.local.yml` setzen. Das lokale Overlay veröffentlicht die App ausschließlich unter `http://localhost:3000` und benötigt kein bestehendes Traefik-Netzwerk. Der Google-Redirect lautet dann `http://localhost:3000/auth/google/callback`.
+
+Optional legen `LOCAL_ADMIN_USERNAME`, `LOCAL_ADMIN_EMAIL` und `LOCAL_ADMIN_PASSWORD` beim ersten Start einmalig ein lokales Konto an. Die E-Mail muss in `ADMIN_EMAILS` stehen. Das Bootstrap-Verfahren ist nur mit einer lokalen HTTP-URL erlaubt und ändert niemals ein bestehendes Konto oder Passwort. Das Passwort steht als Klartext in `.env` und der Containerumgebung: nur für den lokalen Test verwenden und den Zugriff auf die Datei beschränken.
+
+Ohne SMTP lassen sich keine neuen Konten per E-Mail bestätigen. Google kann aber nach lokaler Anmeldung unter **Einstellungen → Anmeldung verknüpfen** mit dem Testkonto verbunden werden. Vor dem Deployment auf einem Server die lokale `COMPOSE_FILE`- und `LOCAL_ADMIN_*`-Konfiguration entfernen und die Traefik-Werte setzen.
+
 ### Ersten lokalen Benutzer anlegen
 
 Nach dem Start mit einem mindestens 12 Zeichen langen Passwort; das Passwort wird nicht als Kommandozeilenargument übergeben:

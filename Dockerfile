@@ -9,4 +9,4 @@ COPY --chown=node:node scripts ./scripts
 COPY --chown=node:node migrations ./migrations
 USER node
 EXPOSE 3000
-CMD ["sh", "-c", "npm run migrate && node src/server.js"]
+CMD ["sh", "-c", "npm run migrate && node scripts/bootstrap-local-admin.js && node src/server.js"]

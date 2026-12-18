@@ -16,6 +16,9 @@ test("PostgreSQL: authentication, isolation, import and conflict detection", { s
   const localEmail = `local-${suffix}@example.test`;
   const socialEmail = `social-${suffix}@example.test`;
   const deniedEmail = `denied-${suffix}@example.test`;
+  const createdEmail = `created-${suffix}@example.test`;
+  const createdUsername = `created-${suffix}`;
+  const legacyEmail = `legacy-${suffix}@example.test`;
   const password = "test password twelve characters";
   const passwordHash = await hashPassword(password);
   const base = "http://localhost:18347";
@@ -49,6 +52,13 @@ test("PostgreSQL: authentication, isolation, import and conflict detection", { s
     const b = await login(users[1]);
     assert.equal((await request("/api/admin/users", { headers: { cookie: a } })).status, 200);
     assert.equal((await request("/api/admin/users", { headers: { cookie: b } })).status, 403);
+    const createUser = (body) => request("/api/admin/users", { method: "POST", headers: { cookie: a, "content-type": "application/json" }, body: JSON.stringify(body) });
+    assert.equal((await createUser({ username: createdUsername, email: createdEmail, password })).status, 200);
+    await login(createdUsername);
+    assert.equal((await createUser({ email: legacyEmail, password })).status, 200);
+    await login(legacyEmail);
+    const listed = await (await request("/api/admin/users", { headers: { cookie: a } })).json();
+    assert.ok(listed.users.some(user => user.username === createdUsername && user.email === createdEmail));
     assert.equal((await request(`/api/admin/users/${ids[0]}/active`, { method: "POST", headers: { cookie: a, "content-type": "application/json" }, body: JSON.stringify({ active: false }) })).status, 400);
     const localToken = randomUUID();
     await pool.query("INSERT INTO registration_requests(id_hash,kind,email,confirmation_hash,expires_at) VALUES($1,'local',$2,$3,now()+interval '30 minutes')", [hash(randomUUID()), localEmail, hash(localToken)]);
@@ -98,7 +108,7 @@ test("PostgreSQL: authentication, isolation, import and conflict detection", { s
   } finally {
     server.kill();
     await pool.query("DELETE FROM registration_requests WHERE email=ANY($1::text[])", [[localEmail, socialEmail, deniedEmail]]);
-    await pool.query("DELETE FROM users WHERE email=ANY($1::text[])", [[localEmail, socialEmail]]);
+    await pool.query("DELETE FROM users WHERE email=ANY($1::text[])", [[localEmail, socialEmail, createdEmail, legacyEmail]]);
     await pool.query("DELETE FROM users WHERE id=ANY($1::uuid[])", [ids]);
     await pool.end();
   }

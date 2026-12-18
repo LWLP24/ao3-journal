@@ -11,7 +11,8 @@ async function loadUsers() {
     const row = document.createElement("article");
     row.className = "record";
     const label = document.createElement("span");
-    label.textContent = `${user.email || user.username || user.id} – ${user.active ? "aktiv" : "gesperrt"}`;
+    const identity = user.username && user.email && user.username !== user.email ? `${user.username} (${user.email})` : user.username || user.email || user.id;
+    label.textContent = `${identity} – ${user.active ? "aktiv" : "gesperrt"}`;
     const button = document.createElement("button");
     button.className = "secondary";
     button.textContent = user.active ? "Sperren" : "Aktivieren";
@@ -27,11 +28,11 @@ async function loadUsers() {
 }
 document.querySelector("#create-user").addEventListener("submit", async event => {
   event.preventDefault();
-  const response = await fetch("/api/admin/users", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email: document.querySelector("#email").value, password: document.querySelector("#password").value }) });
+  const response = await fetch("/api/admin/users", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ username: document.querySelector("#username").value, email: document.querySelector("#email").value, password: document.querySelector("#password").value }) });
   if (response.ok) {
     event.target.reset();
     message.textContent = "Konto angelegt.";
     await loadUsers();
-  } else message.textContent = "Konto konnte nicht angelegt werden. E-Mail und Passwort prüfen.";
+  } else message.textContent = "Konto konnte nicht angelegt werden. Benutzername, E-Mail und Passwort prüfen.";
 });
 loadUsers().catch(() => { message.textContent = "Administration konnte nicht geladen werden."; });

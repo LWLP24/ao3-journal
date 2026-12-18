@@ -166,13 +166,15 @@ app.post("/api/admin/users", async (req, reply) => {
   if (!await requireAdmin(req, reply)) return;
   const email = normalizeEmail(req.body?.email);
   if (!email) return reply.code(400).send({ error: "Ungültige E-Mail-Adresse" });
+  const username = req.body?.username === undefined ? email : typeof req.body.username === "string" ? req.body.username.trim().toLowerCase() : "";
+  if (!/^[a-z0-9._@+-]{3,254}$/.test(username)) return reply.code(400).send({ error: "Ungültiger Benutzername" });
   try {
     const password = await hashPassword(req.body?.password);
     // Administrator explicitly provisions this local account; no auto-linking.
-    await pool.query("INSERT INTO users(id,username,password_hash,email,email_verified) VALUES($1,$2,$3,$2,true)", [randomUUID(), email, password]);
+    await pool.query("INSERT INTO users(id,username,password_hash,email,email_verified) VALUES($1,$2,$3,$4,true)", [randomUUID(), username, password, email]);
     return { ok: true };
   } catch {
-    return reply.code(400).send({ error: "Konto konnte nicht angelegt werden; E-Mail und Passwort prüfen." });
+    return reply.code(400).send({ error: "Konto konnte nicht angelegt werden; Benutzername, E-Mail und Passwort prüfen." });
   }
 });
 app.post("/api/admin/users/:id/active", async (req, reply) => {

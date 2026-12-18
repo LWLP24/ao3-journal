@@ -24,7 +24,7 @@ Die App läuft im Container als nicht privilegierter Benutzer. Das Docker-Volume
 
 ### Veröffentlichte Container-Versionen
 
-GitHub Actions testet Änderungen und veröffentlicht bei Pushes auf `main` das Image `ghcr.io/lwlp24/ao3-journal:main`. Ein Versionstag wie `v0.1.0` veröffentlicht versionierte Tags und `latest` und erstellt nach erfolgreichem Build ein GitHub-Release. Für öffentliche Deployments muss das GHCR-Paket in den Package-Einstellungen auf **Public** gestellt sein.
+GitHub Actions testet Änderungen und veröffentlicht bei Pushes auf `main` das Image `ghcr.io/lwlp24/ao3-journal:main`. Ein Versionstag wie `v0.1.0` baut die versionierten Image-Tags sowie `latest` und erstellt nach erfolgreichem Build automatisch ein GitHub-Release. Für öffentliche Deployments muss das GHCR-Paket in den Package-Einstellungen auf **Public** gestellt sein.
 
 ### Lokaler Test ohne Traefik
 

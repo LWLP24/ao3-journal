@@ -1,0 +1,76 @@
+# Juu’s Reading Journal – Multi-User
+
+Eine selbst gehostete Variante der Vorlage unter `Juu_Reading_Journal_Quellcode/` mit PostgreSQL, Benutzerkonten, optionalem Google-, Microsoft- und Facebook-Login sowie JSON-Import und -Export im v1-Format der Vorlage.
+
+> **Stand:** Erste Implementierung. Vor öffentlichem Betrieb insbesondere echte Provider-Logins, dein Traefik-Setup, Backup-Wiederherstellung und eine unabhängige Sicherheitsprüfung durchführen. Die sozialen Logins benötigen eigene Anbieter-Konfigurationen und wurden nicht mit echten Anbieterkonten getestet.
+
+## Architektur
+
+Die App liefert das vorhandene HTML/CSS/JavaScript und eine API aus. Lese- und Schreibeinträge und Jahresziele sind in PostgreSQL pro Konto gespeichert. Schreibvorgänge verwenden getrennte Versionszähler, damit parallele Änderungen nicht unbemerkt überschrieben werden. Bei einem Konflikt zunächst das angebotene JSON-Backup sichern und anschließend neu laden.
+
+Der lokale Login speichert Passwörter mit scrypt und verwendet serverseitige Sitzungen. Für Google und Microsoft wird der Authorization-Code-Flow mit PKCE verwendet, für Facebook dessen Login-Flow. Die Identität wird über den jeweiligen Anbieter-Userinfo-Endpunkt serverseitig abgerufen. Es werden keine Social-Access-Tokens oder Journalinhalte an den Browser bzw. Anbieter weitergegeben. Der Anbieter erhält die für den Login technisch nötigen Anfragen und die angeforderten Berechtigungen.
+
+## Deployment hinter Traefik
+
+Voraussetzungen: Docker Compose, ein vorhandenes Docker-Netzwerk für Traefik, DNS für die Domain und eine funktionierende HTTPS-Konfiguration in Traefik.
+
+1. `.env.example` nach `.env` kopieren. Sichere Datenbank-Zugangsdaten setzen und sicherstellen, dass `POSTGRES_PASSWORD` zum Passwort in `DATABASE_URL` passt. Sonderzeichen im URL-Passwort URL-kodieren.
+2. `DOMAIN`, `PUBLIC_URL`, `TRAEFIK_NETWORK` und gegebenenfalls `TRAEFIK_ENTRYPOINT` anpassen. `PUBLIC_URL` ist der externe Ursprung ohne Pfad oder abschließenden Slash.
+3. Optional nur die IP bzw. das dedizierte Netz des vertrauenswürdigen Proxys unter `TRUSTED_PROXY` eintragen. Ohne diese Einstellung werden Forwarded-Header nicht für die Client-IP berücksichtigt; das Rate-Limit gilt dann für die Proxy-Adresse insgesamt. Niemals pauschal allen Proxys vertrauen.
+4. `docker compose up -d --build` ausführen. Migrationen laufen beim App-Start. Die Datenbank ist nicht über einen Host-Port veröffentlicht.
+5. In Traefik muss der angegebene HTTPS-Entrypoint vorhanden sein und ein Zertifikat bereitgestellt werden. Falls dein Setup einen expliziten Zertifikatsresolver pro Router benötigt, ergänze das entsprechende Router-Label in einer lokalen Compose-Override-Datei.
+
+Die App läuft im Container als nicht privilegierter Benutzer. Das Docker-Volume ist **kein Backup**. Erstelle regelmäßig externe, verschlüsselte PostgreSQL-Backups und teste deren Wiederherstellung. Ein JSON-Export pro Benutzer ersetzt weder Konten- noch Datenbank-Backups.
+
+### Ersten lokalen Benutzer anlegen
+
+Nach dem Start mit einem mindestens 12 Zeichen langen Passwort; das Passwort wird nicht als Kommandozeilenargument übergeben:
+
+```bash
+IFS= read -r -s -p 'Passwort: ' JOURNAL_PASSWORD
+printf '\n'
+printf '%s\n' "$JOURNAL_PASSWORD" | docker compose exec -T app npm run user:create -- mein-benutzername
+unset JOURNAL_PASSWORD
+```
+
+Der Benutzername akzeptiert Buchstaben, Ziffern und `._@+-`; er wird kleingeschrieben. Öffentliche Registrierung ist standardmäßig deaktiviert. Passwortwiederherstellung per E-Mail und eine Benutzerverwaltung in der Oberfläche sind noch nicht implementiert.
+
+## Externe Anmeldung
+
+Ein Anbieter wird nur angezeigt, wenn beide zugehörigen Zugangsdaten gesetzt sind. Den bestehenden lokalen Account anmelden und den gewünschten Anbieter in **Einstellungen → Anmeldung verknüpfen** zuordnen. Eine automatische Zusammenführung nach E-Mail findet nicht statt.
+
+Neue Benutzerkonten über externe Anbieter werden nur angelegt, wenn `ALLOW_REGISTRATION=true` gesetzt ist. Ohne diese Einstellung funktionieren externe Logins für zuvor verknüpfte Konten. Ein Wechsel von Anbieter-Apps oder deren Benutzer-IDs kann bestehende Verknüpfungen unbrauchbar machen; daher einen lokalen Zugang behalten.
+
+| Anbieter | Variablen | Redirect-URL |
+|---|---|---|
+| Google | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | `https://DOMAIN/auth/google/callback` |
+| Microsoft | `MICROSOFT_CLIENT_ID`, `MICROSOFT_CLIENT_SECRET` | `https://DOMAIN/auth/microsoft/callback` |
+| Facebook | `FACEBOOK_APP_ID`, `FACEBOOK_APP_SECRET` | `https://DOMAIN/auth/facebook/callback` |
+
+`DOMAIN` in den URLs durch die tatsächliche Domain ersetzen. Beim Microsoft-App-Register die gewünschten Kontotypen (privat und/oder Organisation) freigeben. Bei Facebook die Einrichtung, den Live-Modus sowie die aktuell notwendigen Berechtigungen/Freigaben im Meta-Dashboard prüfen. Facebook Login ist kein allgemeiner Instagram-Login. Secrets gehören nicht in Git; Umgebungsvariablen sind für entsprechend berechtigte Server-/Docker-Administratoren einsehbar.
+
+## Datenmigration
+
+In der bisherigen Anwendung über „Alle Einträge sichern (JSON)“ exportieren und nach der Anmeldung unter „Backup importieren“ importieren. Auch ältere Backups ohne Schreibdaten werden akzeptiert. Einträge mit derselben ID werden je Eintragstyp und Benutzer übersprungen; bestehende Ziele werden nicht überschrieben. Das bisherige Importverhalten übernimmt das im Backup enthaltene Theme nicht. Der Import ist transaktional und verändert die lokalen Browserdaten der Vorlage nicht.
+
+Der Export enthält `version`, `exportedAt`, `entries`, `goals`, `theme` und `writing` in der bestehenden v1-Struktur, ohne Konto- oder Providerdaten. Der Export enthält alle Jahre des angemeldeten Benutzers.
+
+## Entwicklung und Tests
+
+Node.js 22 oder neuer und eine PostgreSQL-Datenbank:
+
+```bash
+npm ci
+DATABASE_URL=postgresql://... npm run migrate
+DATABASE_URL=postgresql://... PUBLIC_URL=http://localhost:3000 npm start
+npm test
+```
+
+Für den PostgreSQL-Integrationstest eine **separate Testdatenbank** zuerst migrieren und `TEST_DATABASE_URL` setzen. Der Test legt darin temporäre Benutzer an und löscht sie anschließend. Der Test belegt nicht, dass die Anmeldung bei echten externen Anbietern funktioniert.
+
+```bash
+DATABASE_URL=postgresql://... npm run migrate
+TEST_DATABASE_URL=postgresql://... npm test
+```
+
+Für lokalen HTTP-Betrieb akzeptiert `PUBLIC_URL` nur `localhost` oder `127.0.0.1`; außerhalb davon ist HTTPS erforderlich. `PUBLIC_URL` muss exakt zum im Browser verwendeten Origin passen.

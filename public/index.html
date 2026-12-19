@@ -116,9 +116,52 @@
   <div id="writing-editor-slot"></div>
 </section>
 <section id="wrapped" class="view hidden">
-  <div class="wrapped-hero"><p class="eyebrow">THE STORIES THAT STAYED WITH YOU</p><h2 id="wrap-title">Dein 2027 in Worten.</h2><strong id="wrap-words">0</strong><p>gelesene Wörter</p><span id="wrap-books">0 Buchäquivalente</span></div>
-  <div class="wrapgrid"><section class="panel"><h2>Deine Fandoms</h2><div id="fandom-rank" class="ranking"></div></section><section class="panel"><h2>Deine Ships</h2><div id="ship-rank" class="ranking"></div></section><section class="panel"><h2>Deine Lese-Highlights</h2><div id="highlights"></div></section><section class="panel"><h2>Dein Jahr in Zahlen</h2><div id="wrap-details"></div></section></div>
-  <section class="panel writing-wrapped"><div class="panelhead"><div><h2>Dein Writing Wrapped</h2><p>Geschichten, die du selbst geschrieben hast</p></div><span class="writing-mark" aria-hidden="true">✎</span></div><div class="writing-wrap-total"><strong id="wrap-written">0</strong><span>geschriebene Wörter</span></div><div id="writing-wrap-details"></div></section>
+  <div class="wrapped-hero">
+    <p class="eyebrow">THE STORIES THAT STAYED WITH YOU</p><h2 id="wrap-title">Dein 2027 in Worten.</h2>
+    <strong id="wrap-words">0</strong><p>Wörter gelesen &amp; gehört</p><span id="wrap-books">0 Buchäquivalente à 80.000 Wörter</span>
+    <div class="wrapped-hero-stats">
+      <div><span>Beendete Fics</span><strong id="wrap-finished">0</strong><small>inkl. Re-Reads</small></div>
+      <div><span>Lesetage</span><strong id="wrap-days">0</strong></div>
+      <div><span>Leseziel</span><strong id="wrap-goal">0 %</strong></div>
+    </div>
+  </div>
+  <section class="wrapped-chapter">
+    <header class="wrapped-heading"><h2>Dein Lesejahr</h2><p>Deine Gewohnheiten und persönlichen Rekorde</p></header>
+    <section class="panel"><div id="reading-habits" class="wrapped-stat-grid"></div></section>
+    <section class="panel"><h3>Deine Lesemonate</h3><p class="panel-subtitle">Gelesene und gehörte Wörter pro Monat</p><div id="reading-months" class="wrapped-bars"></div><div id="reading-best-month" class="wrapped-footnote"></div></section>
+    <div class="wrapgrid">
+      <section class="panel"><h3>Gelesen oder gehört?</h3><p class="panel-subtitle">Wörter nach Format</p><div id="reading-formats"></div><h3 class="subsection-title">Lesestatus</h3><div id="reading-statuses"></div></section>
+      <section class="panel"><h3>Dein Leserhythmus</h3><p class="panel-subtitle">Aktive Lesetage pro Wochentag</p><div id="reading-weekdays" class="weekday-chart"></div><div id="reading-rhythm-details" class="wrapped-details"></div></section>
+    </div>
+    <section class="panel"><h3>Von kurzen Fics zu Epen</h3><p class="panel-subtitle">Leseeinträge nach erfasster Wortanzahl</p><div id="reading-lengths" class="wrapped-bars"></div><div id="reading-length-details" class="wrapped-details"></div></section>
+  </section>
+  <section class="wrapped-chapter">
+    <header class="wrapped-heading"><h2>Dein Fanfiction-Geschmack</h2><p>Was dich in diesem Jahr besonders oft abgeholt hat</p></header>
+    <section class="panel"><h3>Deine beliebtesten Tropes</h3><p class="panel-subtitle">Nach Anzahl deiner getaggten Leseeinträge</p><div id="trope-rank" class="ranking"></div></section>
+    <div class="wrapgrid">
+      <section class="panel"><h3>Deine Fandoms</h3><p class="panel-subtitle">Nach Wortanzahl</p><div id="fandom-rank" class="ranking"></div></section>
+      <section class="panel"><h3>Deine Ships</h3><p class="panel-subtitle">Nach Wortanzahl</p><div id="ship-rank" class="ranking"></div></section>
+      <section class="panel"><h3>Deine Autor:innen</h3><p class="panel-subtitle">Nach Wortanzahl</p><div id="author-rank" class="ranking"></div></section>
+      <section class="panel"><h3>Deine Bewertungen</h3><div id="rating-summary"></div><div id="rating-breakdown" class="wrapped-bars"></div></section>
+    </div>
+  </section>
+  <section class="wrapped-chapter">
+    <header class="wrapped-heading"><h2>Stories to Remember</h2><p>Deine Highlights und 5-Sterne-Einträge</p></header>
+    <div class="wrapgrid">
+      <section class="panel"><h3>Deine Lese-Highlights</h3><div id="highlights" class="wrapped-details"></div></section>
+      <section class="panel"><h3>Deine 5-Sterne-Fics</h3><div id="five-star-fics" class="records"></div></section>
+    </div>
+  </section>
+  <section class="wrapped-chapter writing-wrapped">
+    <header class="wrapped-heading"><h2>Dein Jahr als Autor:in</h2><p>Die Geschichten, die du selbst geschrieben hast</p></header>
+    <section class="panel"><div class="panelhead"><div><h3>Dein Writing Wrapped</h3><p>Deine eigenen Worte</p></div><span class="writing-mark" aria-hidden="true">✎</span></div>
+      <div class="writing-wrap-total"><strong id="wrap-written">0</strong><span>geschriebene Wörter</span></div>
+      <div id="writing-wrap-stats" class="wrapped-stat-grid"></div>
+      <h3 class="subsection-title">Deine Schreibmonate</h3><p class="panel-subtitle">Zeiträume zählen nach Enddatum</p><div id="writing-wrap-months" class="wrapped-bars writing-wrap-bars"></div>
+      <h3 class="subsection-title">Deine Projekte</h3><div id="writing-wrap-projects" class="ranking writing-ranking"></div>
+      <div id="writing-wrap-details" class="wrapped-details"></div>
+    </section>
+  </section>
   <button id="copy-wrap" class="secondary">Jahresrückblick kopieren</button>
 </section>
  <footer>Made for Juu <span>♥</span> <button class="linkbtn" id="footer-backup">Backup &amp; Export</button><small class="app-version">Version v__APP_VERSION__</small></footer>

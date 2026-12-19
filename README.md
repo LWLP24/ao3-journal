@@ -15,7 +15,7 @@ Der lokale Login speichert Passwörter mit scrypt und verwendet serverseitige Si
 Voraussetzungen: Docker Compose, ein vorhandenes Docker-Netzwerk für Traefik, DNS für die Domain und eine funktionierende HTTPS-Konfiguration in Traefik.
 
 1. `.env.example` nach `.env` kopieren. Sichere Datenbank-Zugangsdaten setzen und sicherstellen, dass `POSTGRES_PASSWORD` zum Passwort in `DATABASE_URL` passt. Sonderzeichen im URL-Passwort URL-kodieren.
-2. `APP_VERSION` auf das gewünschte veröffentlichte Image setzen (zum Beispiel `v0.4.0`), außerdem `DOMAIN`, `PUBLIC_URL`, `TRAEFIK_NETWORK` und gegebenenfalls `TRAEFIK_ENTRYPOINT` anpassen. `PUBLIC_URL` ist der externe Ursprung ohne Pfad oder abschließenden Slash.
+2. `APP_VERSION` auf das gewünschte veröffentlichte Image setzen (zum Beispiel `v0.5.0`), außerdem `DOMAIN`, `PUBLIC_URL`, `TRAEFIK_NETWORK` und gegebenenfalls `TRAEFIK_ENTRYPOINT` anpassen. `PUBLIC_URL` ist der externe Ursprung ohne Pfad oder abschließenden Slash.
 3. Optional nur die IP bzw. das dedizierte Netz des vertrauenswürdigen Proxys unter `TRUSTED_PROXY` eintragen. Ohne diese Einstellung werden Forwarded-Header nicht für die Client-IP berücksichtigt; das Rate-Limit gilt dann für die Proxy-Adresse insgesamt. Niemals pauschal allen Proxys vertrauen.
 4. `docker compose pull app` und `docker compose up -d` ausführen. Migrationen laufen beim App-Start. Die Datenbank ist nicht über einen Host-Port veröffentlicht.
 5. In Traefik muss der angegebene HTTPS-Entrypoint vorhanden sein und ein Zertifikat bereitgestellt werden. Falls dein Setup einen expliziten Zertifikatsresolver pro Router benötigt, ergänze das entsprechende Router-Label in einer lokalen Compose-Override-Datei.

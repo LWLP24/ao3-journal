@@ -70,3 +70,83 @@ body.versioned-page>.app-version-footer{width:100%;max-width:1220px;margin:auto 
 .record-tropes{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}
 .trope-badge{display:inline-flex;align-items:center;max-width:100%;padding:2px 8px;border:1px solid var(--border);border-radius:999px;background:var(--panel2);color:var(--accent);font-size:11px;line-height:1.55;overflow-wrap:anywhere}
 @media(max-width:650px){.filterrow{grid-template-columns:1fr 1fr}.library-trope-filter{grid-column:span 2}.trope-filter-menu{left:0;right:auto;width:100%}}
+.wrapped-hero{padding:42px 32px 28px;background:radial-gradient(ellipse at 82% 10%,#b77a8b 0%,transparent 48%),linear-gradient(135deg,#512a50,#79445f 55%,#472a4b)}
+.wrapped-hero h2{font-size:clamp(31px,5vw,48px)}
+.wrapped-hero>strong{font-size:clamp(58px,11vw,100px);font-variant-numeric:tabular-nums}
+.wrapped-hero>p:not(.eyebrow){font-size:20px}
+.wrapped-hero>span{font-size:16px}
+.wrapped-hero-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:30px}
+.wrapped-hero-stats>div{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:110px;padding:12px;border:1px solid #d6abb866;border-radius:17px;background:#281a3233}
+.wrapped-hero-stats span,.wrapped-hero-stats small{font-size:14px;color:#f5dce5}
+.wrapped-hero-stats strong{margin:5px 0;font:400 clamp(27px,4vw,38px)/1.15 Georgia,serif;font-variant-numeric:tabular-nums}
+.wrapped-chapter{display:grid;gap:16px;margin:26px 0 34px}
+.wrapped-heading{margin:0 0 2px}
+.wrapped-heading h2{margin:0;font:400 clamp(30px,4vw,42px)/1.15 Georgia,serif;letter-spacing:-.4px}
+.wrapped-heading p,.panel-subtitle{margin:6px 0 0;color:var(--muted);font-size:15px}
+.panel h3{margin:0;font:400 27px/1.2 Georgia,serif}
+.panel-subtitle{margin:6px 0 20px}
+.subsection-title{margin:25px 0 5px!important;padding-top:20px;border-top:1px solid var(--border)}
+.wrapped-stat-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.wrapped-stat{display:flex;flex-direction:column;justify-content:center;min-width:0;min-height:130px;padding:18px;border:1px solid var(--border);border-radius:15px;background:var(--panel2)}
+.wrapped-stat>span{color:var(--muted);font-size:14px}
+.wrapped-stat>strong{margin:8px 0 2px;color:var(--accent);font:400 clamp(27px,3vw,38px)/1.1 Georgia,serif;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.wrapped-stat>small{color:var(--muted);font-size:13px}
+.wrapgrid{margin:0;align-items:stretch}
+.wrapped-bars{display:grid;gap:14px}
+.wrapped-bar-row{min-width:0}
+.wrapped-bar-label{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:6px}
+.wrapped-bar-label>span{min-width:0;overflow-wrap:anywhere}
+.wrapped-bar-label>strong{flex:0 0 auto;color:var(--accent);font-weight:750;font-variant-numeric:tabular-nums;text-align:right}
+.wrapped-bar-track{height:9px;border-radius:99px;background:var(--field);overflow:hidden}
+.wrapped-bar-fill{display:block;height:100%;min-width:0;border-radius:inherit;background:var(--accent)}
+.wrapped-bar-fill.writing{background:var(--writing-accent)}
+.wrapped-footnote{border-top:1px solid var(--border);margin-top:18px;padding-top:13px;color:var(--muted);font-size:14px}
+.format-row{padding:12px 0;border-bottom:1px solid var(--border)}
+.format-row>div,.format-row>small{display:flex;align-items:center;gap:9px}
+.format-row>div strong{margin-left:auto;text-align:right;white-space:nowrap}
+.format-row>small{justify-content:space-between;margin-top:3px;color:var(--muted);font-size:13px}
+.format-dot{width:12px;height:12px;flex:none;border-radius:4px;background:#c87da0}
+.format-dot.podfic{background:#80b8c5}.format-dot.unknown{background:#918d96}
+.wrapped-details{margin-top:12px}
+.wrapped-details .detail-line{padding:14px 0;font-size:15px}
+.weekday-chart{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px;align-items:end;min-height:150px;padding:12px 0 4px}
+.weekday{display:flex;flex-direction:column;align-items:center;gap:7px;min-width:0}
+.weekday>strong{font-size:14px;font-variant-numeric:tabular-nums}
+.weekday-bar{display:flex;align-items:flex-end;width:min(100%,46px);height:104px;overflow:hidden;border-radius:13px;background:var(--field)}
+.weekday-bar i{display:block;width:100%;min-height:0;border-radius:13px;background:var(--accent)}
+.weekday>small{color:var(--muted);font-size:13px}
+.rating-average{margin-top:20px;color:var(--accent);font:400 clamp(42px,6vw,64px)/1 Georgia,serif;font-variant-numeric:tabular-nums}
+.rating-average span{font-size:.65em}
+.writing-wrapped .panel{border-color:color-mix(in srgb,var(--writing-accent) 24%,var(--border))}
+.writing-wrap-total{min-height:120px;padding:24px 28px;border-radius:17px;margin:10px 0 16px}
+.writing-wrap-total strong{font-size:clamp(42px,7vw,68px);font-variant-numeric:tabular-nums}
+.writing-wrapped .wrapped-stat>strong{color:var(--writing-accent)}
+.writing-ranking .rankbar{background:var(--writing-accent)}
+@media(max-width:850px){.wrapped-stat-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:650px){
+ .wrapped-hero{padding:32px 15px 20px;border-radius:18px}
+ .wrapped-hero h2{font-size:31px}
+ .wrapped-hero>strong{font-size:clamp(50px,14vw,76px);letter-spacing:-1px}
+ .wrapped-hero>p:not(.eyebrow){font-size:17px}
+ .wrapped-hero>span{font-size:14px;padding:7px 10px}
+ .wrapped-hero-stats{gap:7px;margin-top:23px}
+ .wrapped-hero-stats>div{min-height:100px;padding:9px 5px;border-radius:13px}
+ .wrapped-hero-stats span,.wrapped-hero-stats small{font-size:12px}
+ .wrapped-hero-stats strong{font-size:27px}
+ .wrapped-chapter{gap:12px;margin:22px 0 28px}
+ .wrapped-heading h2{font-size:30px}
+ .wrapped-heading p,.panel-subtitle{font-size:14px}
+ .wrapgrid{grid-template-columns:1fr;gap:12px}
+ .wrapped-stat-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+ .wrapped-stat{min-height:112px;padding:14px}
+ .wrapped-stat>strong{font-size:30px}
+ .panel h3{font-size:24px}
+ .wrapped-bar-label{font-size:14px}
+ .wrapped-bar-label>strong{font-size:14px}
+ .wrapped-details .detail-line{gap:12px;font-size:14px}
+ .weekday-chart{gap:5px}
+ .weekday-bar{height:88px}
+ .writing-wrap-total{min-height:104px;padding:18px}
+ .writing-wrap-total strong{font-size:39px}
+}
+@media(max-width:360px){.wrapped-hero-stats{gap:4px}.wrapped-hero-stats span,.wrapped-hero-stats small{font-size:11px}.wrapped-stat{padding:12px}.weekday-chart{gap:2px}}

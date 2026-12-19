@@ -40,21 +40,21 @@ test("PostgreSQL: authentication, isolation, import and conflict detection", { s
     const homeHtml = await home.text();
     assert.equal(home.status, 200);
     assert.match(home.headers.get("cache-control"), /no-cache, must-revalidate/);
-    assert.match(homeHtml, /style\.css\?v=0\.4\.0/);
-    assert.match(homeHtml, /bootstrap\.js\?v=0\.4\.0/);
-    assert.match(homeHtml, /Version v0\.4\.0/);
+    assert.match(homeHtml, /style\.css\?v=0\.5\.0/);
+    assert.match(homeHtml, /bootstrap\.js\?v=0\.5\.0/);
+    assert.match(homeHtml, /Version v0\.5\.0/);
     for (const path of ["/login.html", "/register.html", "/social-register.html", "/confirm.html", "/admin.html"]) {
       const page = await request(path);
       const html = await page.text();
       assert.equal(page.status, 200);
-      assert.match(html, /Version v0\.4\.0/);
+      assert.match(html, /Version v0\.5\.0/);
       assert.doesNotMatch(html, /__APP_VERSION__/);
     }
     const loginHtml = await (await request("/login.html")).text();
-    assert.match(loginHtml, /login\.js\?v=0\.4\.0/);
-    const bootstrap = await (await request("/bootstrap.js?v=0.4.0")).text();
+    assert.match(loginHtml, /login\.js\?v=0\.5\.0/);
+    const bootstrap = await (await request("/bootstrap.js?v=0.5.0")).text();
     assert.match(bootstrap, /script\.src = `\$\{source\}\?v=\$\{encodeURIComponent\(assetVersion\)\}`/);
-    const writingMetrics = await request("/writing-metrics.js?v=0.4.0");
+    const writingMetrics = await request("/writing-metrics.js?v=0.5.0");
     assert.equal(writingMetrics.status, 200);
     assert.match(await writingMetrics.text(), /calculateWritingMetrics/);
     assert.deepEqual((await (await request("/api/auth/providers")).json()).providers, ["google"]);

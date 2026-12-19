@@ -7,6 +7,7 @@ import { getBackup, getJournal, importBackup, replaceKind } from "./journal.js";
 import { isAdmin, normalizeEmail } from "./policy.js";
 import { beginLocal, completeRegistration, sendSocialConfirmation } from "./registration.js";
 import { randomUUID } from "node:crypto";
+import { Ao3Error, fetchAo3Metadata } from "./ao3.js";
 
 const baseUrl = (process.env.PUBLIC_URL || "http://localhost:3000").replace(/\/$/, "");
 const publicUrl = new URL(baseUrl);
@@ -194,6 +195,15 @@ app.post("/api/admin/users/:id/active", async (req, reply) => {
 app.get("/api/journal", async (req, reply) => {
   const user = await requireUser(req, reply);
   if (user) return getJournal(user);
+});
+app.post("/api/ao3/metadata", { bodyLimit: 4096 }, async (req, reply) => {
+  const user = await requireUser(req, reply);
+  if (!user) return;
+  try { return await fetchAo3Metadata(req.body?.url); }
+  catch (error) {
+    if (error instanceof Ao3Error) return reply.code(error.status).send({ error: error.message });
+    throw error;
+  }
 });
 app.put("/api/journal/:kind", async (req, reply) => {
   const user = await requireUser(req, reply);

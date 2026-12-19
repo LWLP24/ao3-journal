@@ -37,3 +37,22 @@ test("reject invalid date ranges and unknown formats", () => {
   assert.equal(readingRecord({ ...reading, format: "other" }), null);
   assert.throws(() => parseBackup({ version: 1, entries: [{ ...reading, endDate: "2026-03-19" }] }));
 });
+
+test("paused reading status survives backups alongside the existing statuses", () => {
+  for (const status of ["finished", "partial", "paused", "reread", "dnf"]) {
+    const entry = { ...reading, status };
+    assert.deepEqual(readingRecord(entry), entry);
+    assert.deepEqual(parseBackup({ version: 1, entries: [entry] }).entries, [entry]);
+  }
+  assert.equal(readingRecord({ ...reading, status: "unknown" }), null);
+});
+
+test("writing status is optional and survives backups", () => {
+  for (const status of ["active", "finished"]) {
+    const entry = { ...writing, endDate: "2026-03-22", status };
+    assert.deepEqual(writingRecord(entry), entry);
+    assert.deepEqual(parseBackup({ version: 1, entries: [], writing: { entries: [entry] } }).writing.entries, [entry]);
+  }
+  assert.deepEqual(writingRecord({ ...writing, status: "" }), writing);
+  assert.equal(writingRecord({ ...writing, status: "paused" }), null);
+});

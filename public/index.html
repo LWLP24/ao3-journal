@@ -30,32 +30,39 @@
       <section class="panel"><div class="panelhead"><div><h2>Deine Lesemonate</h2><p>Wörter pro Monat</p></div><span class="pill" id="chart-year">2027</span></div><div id="chart" class="chart" aria-label="Monatliche Wortanzahl"></div><div class="chartsummary"><span id="best-month">Noch keine Lesemonate erfasst.</span><span id="daily-avg"></span></div></section>
       <section class="panel"><div class="panelhead"><div><h2>Zuletzt gelesen</h2><p>Deine letzten Einträge</p></div><button class="linkbtn" data-goto="library">Alle anzeigen</button></div><div id="recent" class="records"></div></section>
     </div>
-    <section class="panel entry" id="entry-panel">
+    <div id="quick-entry-slot"><section class="panel entry" id="entry-panel">
       <div class="panelhead"><div><p class="eyebrow">READ. LOG. REPEAT.</p><h2 id="form-title">Lesen festhalten</h2><p>Nur die gelesenen Wörter sind Pflicht.</p></div><span class="inkmark" aria-hidden="true">✦</span></div>
+      <p class="edit-context hidden" id="edit-context"></p>
       <form id="entry-form">
+        <label for="url">AO3-Link (optional)</label><input id="url" name="url" type="url" placeholder="https://archiveofourown.org/works/…" maxlength="1500">
+        <button type="button" class="secondary ao3-import" id="ao3-import">Öffentliche AO3-Daten abrufen</button>
+        <p class="hint" id="ao3-import-status" role="status">Füllt nur leere Felder. Die AO3-Wortzahl gilt für das gesamte Werk – bitte die tatsächlich gelesenen Wörter prüfen.</p>
         <label for="word-input">Gelesene Wörter *</label><input id="word-input" name="words" type="number" step="1" min="1" max="1000000000" inputmode="numeric" placeholder="z. B. 25000" required>
         <label for="fic-title">Titel</label><input id="fic-title" name="title" placeholder="Name der Fanfiction" maxlength="300">
         <label for="date">Lesedatum / Beginn</label><input type="date" id="date" name="date" required>
         <label for="end-date">Enddatum (optional)</label><input type="date" id="end-date" name="endDate">
-        <label for="status">Lesestatus</label><select id="status" name="status"><option value="finished">Fic beendet</option><option value="partial">Weitergelesen / angefangen</option><option value="reread">Re-Read beendet</option><option value="dnf">Abgebrochen</option></select>
+        <label for="status">Lesestatus</label><select id="status" name="status"><option value="finished">Fic beendet</option><option value="partial">Weitergelesen / angefangen</option><option value="paused">Pausiert</option><option value="reread">Re-Read beendet</option><option value="dnf">Abgebrochen</option></select>
         <label for="format">Format</label><select id="format" name="format"><option value="">Keine Angabe</option><option value="read">Gelesen</option><option value="podfic">Podfic</option></select>
         <p class="hint">Wörter und Lesetag werden dem Beginn zugeordnet; bei einzelnen Lesetagen nur die jeweils neu gelesenen Wörter eintragen.</p>
-        <details id="more"><summary>Fandom, Ship, Bewertung &amp; Link</summary>
+        <details id="more"><summary>Fandom, Ship &amp; Bewertung</summary>
           <label for="fandom">Fandom</label><input id="fandom" name="fandom" list="fandoms" placeholder="z. B. Star Trek" maxlength="160"><datalist id="fandoms"><option>Star Trek</option><option>Marvel</option><option>Harry Potter</option><option>DC</option><option>Criminal Minds</option><option>Glee</option></datalist>
           <label for="ship">Ship</label><input id="ship" name="ship" list="ships" placeholder="z. B. Kirk/Spock" maxlength="160"><datalist id="ships"><option>Spirk</option><option>Prongsfoot</option></datalist>
           <label for="author">Autor:in</label><input id="author" name="author" placeholder="AO3-Username" maxlength="160">
-          <label for="url">AO3-Link</label><input id="url" name="url" type="url" placeholder="https://archiveofourown.org/works/…" maxlength="1500">
           <label for="rating">Deine Bewertung</label><select id="rating" name="rating"><option value="">Keine Bewertung</option><option value="5">★★★★★ · 5/5</option><option value="4">★★★★ · 4/5</option><option value="3">★★★ · 3/5</option><option value="2">★★ · 2/5</option><option value="1">★ · 1/5</option></select>
           <label for="notes">Notiz / Lieblingsmoment</label><textarea id="notes" name="notes" placeholder="Was bleibt hängen?" maxlength="3000" rows="3"></textarea>
         </details>
         <button type="submit" class="mainbtn" id="save">Eintrag speichern</button><button type="button" class="secondary hidden" id="cancel-edit">Bearbeiten abbrechen</button>
       </form>
       <p class="privacy-note">Deine Einträge werden in deinem Benutzerkonto gespeichert.</p>
-    </section>
+    </section></div>
   </div>
 </section>
 <section id="library" class="view hidden">
-  <section class="panel"><div class="panelhead"><div><h2 id="library-title">Dein Lesetagebuch</h2><p id="library-count">0 Einträge</p></div><button class="mainbtn compact" id="new-entry">+ Eintrag</button></div><div class="filterrow"><input id="search" type="search" placeholder="Titel, Fandom oder Ship suchen…" aria-label="Einträge suchen"><select id="filter" aria-label="Lesestatus filtern"><option value="">Alle Status</option><option value="finished">Beendet</option><option value="partial">Weitergelesen</option><option value="reread">Re-Read</option><option value="dnf">Abgebrochen</option></select><select id="sort" aria-label="Einträge sortieren"><option value="newest">Neueste zuerst</option><option value="longest">Meiste Wörter</option><option value="rating">Beste Bewertung</option></select></div><div id="all-records" class="records"></div></section>
+  <section class="panel"><div class="panelhead"><div><h2 id="library-title">Dein Lesetagebuch</h2><p id="library-count">0 Einträge</p></div><button class="mainbtn compact" id="new-entry">+ Eintrag</button></div><div class="filterrow"><input id="search" type="search" placeholder="Titel, Fandom oder Ship suchen…" aria-label="Einträge suchen"><select id="filter" aria-label="Lesestatus filtern"><option value="">Alle Status</option><option value="finished">Beendet</option><option value="partial">Weitergelesen</option><option value="paused">Pausiert</option><option value="reread">Re-Read</option><option value="dnf">Abgebrochen</option></select><select id="sort" aria-label="Einträge sortieren"><option value="newest">Neueste zuerst</option><option value="longest">Meiste Wörter</option><option value="rating">Beste Bewertung</option></select></div><div id="all-records" class="records"></div></section>
+</section>
+<section id="reading-editor" class="view hidden">
+  <button type="button" class="linkbtn editor-back" id="editor-back">Zurück zur Leseliste</button>
+  <div id="reading-editor-slot"></div>
 </section>
 <section id="writing" class="view hidden">
   <div class="stats">
@@ -70,13 +77,15 @@
       <section class="panel"><div class="panelhead"><div><h2>Deine Schreibmonate</h2><p>Neue Wörter pro Monat</p></div><span class="pill" id="writing-chart-year">2027</span></div><div id="writing-chart" class="chart writing-chart" aria-label="Monatliche geschriebene Wörter"></div><div class="chartsummary"><span id="writing-best-month">Noch keine Schreibmonate erfasst.</span><span id="writing-best-day"></span></div></section>
       <section class="panel"><h2>Deine Projekte</h2><div id="writing-projects" class="ranking writing-ranking"></div></section>
     </div>
-    <section class="panel entry" id="writing-entry-panel">
+    <div id="writing-quick-slot"><section class="panel entry" id="writing-entry-panel">
       <div class="panelhead"><div><h2 id="writing-form-title">Schreiben festhalten</h2><p>Logge deine neu geschriebenen Wörter.</p></div><span class="writing-mark" aria-hidden="true">✎</span></div>
+      <p class="edit-context hidden" id="writing-edit-context"></p>
       <form id="writing-form">
         <label for="written-input">Neu geschriebene Wörter *</label><input id="written-input" name="words" type="number" step="1" min="1" max="1000000000" inputmode="numeric" placeholder="z. B. 1500" required>
         <label for="writing-project">Titel / Projekt</label><input id="writing-project" name="project" list="writing-project-options" placeholder="Name deiner Geschichte" maxlength="300"><datalist id="writing-project-options"></datalist>
         <label for="writing-date">Schreibdatum / Beginn</label><input type="date" id="writing-date" name="date" required>
         <label for="writing-end-date">Enddatum (optional)</label><input type="date" id="writing-end-date" name="endDate">
+        <label for="writing-status">Status</label><select id="writing-status" name="status"><option value="">Keine Angabe</option><option value="active">In Arbeit</option><option value="finished">Abgeschlossen</option></select>
         <p class="hint">Wörter und Schreibtag werden dem Beginn zugeordnet.</p>
         <details id="writing-more"><summary>Fandom, Kapitel &amp; Notiz</summary>
           <label for="writing-fandom">Fandom</label><input id="writing-fandom" name="fandom" list="fandoms" placeholder="z. B. Star Trek" maxlength="160">
@@ -86,9 +95,13 @@
         <button type="submit" class="mainbtn writing-save" id="writing-save">Schreibsession speichern</button><button type="button" class="secondary hidden" id="writing-cancel">Bearbeiten abbrechen</button>
       </form>
       <p class="privacy-note">Schreib- und Lesewörter werden getrennt gespeichert.</p>
-    </section>
+    </section></div>
   </div>
-  <section class="panel writing-log"><div class="panelhead"><div><h2>Schreibtagebuch</h2><p id="writing-count">0 Einträge</p></div><button class="linkbtn" id="writing-csv-export">CSV exportieren</button></div><input id="writing-search" type="search" placeholder="Projekt, Fandom oder Notiz suchen…" aria-label="Schreibsessions suchen"><div id="writing-records" class="records"></div></section>
+  <section class="panel writing-log"><div class="panelhead"><div><h2>Schreibtagebuch</h2><p id="writing-count">0 Einträge</p></div><div class="writing-log-actions"><button class="linkbtn" id="writing-csv-export">CSV exportieren</button><button class="mainbtn compact" id="writing-new-entry">+ Eintrag</button></div></div><input id="writing-search" type="search" placeholder="Projekt, Fandom oder Notiz suchen…" aria-label="Schreibsessions suchen"><div id="writing-records" class="records"></div></section>
+</section>
+<section id="writing-editor" class="view hidden">
+  <button type="button" class="linkbtn editor-back" id="writing-editor-back">Zurück zum Schreibtagebuch</button>
+  <div id="writing-editor-slot"></div>
 </section>
 <section id="wrapped" class="view hidden">
   <div class="wrapped-hero"><p class="eyebrow">THE STORIES THAT STAYED WITH YOU</p><h2 id="wrap-title">Dein 2027 in Worten.</h2><strong id="wrap-words">0</strong><p>gelesene Wörter</p><span id="wrap-books">0 Buchäquivalente</span></div>

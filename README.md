@@ -15,7 +15,7 @@ Der lokale Login speichert Passwörter mit scrypt und verwendet serverseitige Si
 Voraussetzungen: Docker Compose, ein vorhandenes Docker-Netzwerk für Traefik, DNS für die Domain und eine funktionierende HTTPS-Konfiguration in Traefik.
 
 1. `.env.example` nach `.env` kopieren. Sichere Datenbank-Zugangsdaten setzen und sicherstellen, dass `POSTGRES_PASSWORD` zum Passwort in `DATABASE_URL` passt. Sonderzeichen im URL-Passwort URL-kodieren.
-2. `APP_VERSION` auf das gewünschte veröffentlichte Image setzen (zum Beispiel `v0.2.0`), außerdem `DOMAIN`, `PUBLIC_URL`, `TRAEFIK_NETWORK` und gegebenenfalls `TRAEFIK_ENTRYPOINT` anpassen. `PUBLIC_URL` ist der externe Ursprung ohne Pfad oder abschließenden Slash.
+2. `APP_VERSION` auf das gewünschte veröffentlichte Image setzen (zum Beispiel `v0.3.0`), außerdem `DOMAIN`, `PUBLIC_URL`, `TRAEFIK_NETWORK` und gegebenenfalls `TRAEFIK_ENTRYPOINT` anpassen. `PUBLIC_URL` ist der externe Ursprung ohne Pfad oder abschließenden Slash.
 3. Optional nur die IP bzw. das dedizierte Netz des vertrauenswürdigen Proxys unter `TRUSTED_PROXY` eintragen. Ohne diese Einstellung werden Forwarded-Header nicht für die Client-IP berücksichtigt; das Rate-Limit gilt dann für die Proxy-Adresse insgesamt. Niemals pauschal allen Proxys vertrauen.
 4. `docker compose pull app` und `docker compose up -d` ausführen. Migrationen laufen beim App-Start. Die Datenbank ist nicht über einen Host-Port veröffentlicht.
 5. In Traefik muss der angegebene HTTPS-Entrypoint vorhanden sein und ein Zertifikat bereitgestellt werden. Falls dein Setup einen expliziten Zertifikatsresolver pro Router benötigt, ergänze das entsprechende Router-Label in einer lokalen Compose-Override-Datei.
@@ -86,6 +86,10 @@ In der bisherigen Anwendung über „Alle Einträge sichern (JSON)“ exportiere
 Der Export enthält `version`, `exportedAt`, `entries`, `goals`, `theme` und `writing` in der bestehenden v1-Struktur, ohne Konto- oder Providerdaten. Der Export enthält alle Jahre des angemeldeten Benutzers.
 
 Für Lese- und Schreibeinträge kann zusätzlich ein Enddatum angegeben werden; bei Leseeinträgen außerdem das Format „Gelesen“ oder „Podfic“. Ältere Backups bleiben lesbar. Einträge mit Zeitraum werden weiterhin vollständig dem Beginn zugeordnet: Die App verteilt Wörter und Tage nicht automatisch auf den Zeitraum.
+
+Leseeinträge können als pausiert markiert werden. Schreibsessions haben optional den Status „In Arbeit“ oder „Abgeschlossen“; bestehende Einträge erhalten keinen automatisch geratenen Status. Die farbigen Punkte ergänzen den ausgeschriebenen Status. Ältere App-Versionen kennen diese neuen Statuswerte nicht; vor einem Downgrade ein Backup erstellen und die Kompatibilität beachten.
+
+Im Leseformular kann ein öffentlicher AO3-Werk- oder Kapitel-Link eingefügt und „Öffentliche AO3-Daten abrufen“ gewählt werden. Dabei fragt der App-Server AO3 direkt ohne Anmeldung ab und übernimmt Titel, Autor:in, das erste Fandom, das erste Ship und die Wortzahl nur in leere Felder. AO3 sieht die IP-Adresse des App-Servers und welches Werk abgerufen wird. Die Wortzahl bezeichnet das **gesamte Werk**; bei teilweise gelesenen Werken muss sie entsprechend angepasst werden. Eingeschränkte Werke, vorgeschaltete Bestätigungsseiten, AO3-Ratenbegrenzungen und vorübergehende Netzwerkprobleme können den Abruf verhindern. Die Felder lassen sich weiterhin manuell ausfüllen.
 
 ## Entwicklung und Tests
 

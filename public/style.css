@@ -11,3 +11,23 @@ html[data-theme=light]{--writing-accent:#236e5c;--writing-bg:#286d5d;--writing-b
 @media(max-width:650px){nav button{padding:9px 5px;font-size:13px}.writing-overview{padding:12px 14px;gap:8px;margin-bottom:14px}.writing-overview>span:first-child{display:block}.writing-overview-label,.writing-overview small{display:block}.writing-overview strong{display:block;margin:3px 0}.writing-overview .linkbtn{font-size:13px;white-space:normal;text-align:right}.writing-log{margin-top:14px}.writing-wrap-total strong{font-size:36px}}
 .login-page{min-height:100vh;display:grid;place-items:center}.login-panel{width:min(100%,460px)}.login-panel h1{font:400 2.4rem Georgia,serif}.login-panel form{display:grid;gap:8px}.login-panel form button{margin-top:12px}.login-panel #login-error{color:#e88a97;min-height:1.5em}
 .sso-section{margin:8px 0 24px;text-align:center}.sso-label{color:var(--muted);font-size:.875rem;margin:0 0 14px}.login-providers{display:flex;justify-content:center;align-items:center;gap:16px;flex-wrap:wrap}.login-provider{width:60px;height:60px;display:grid;place-items:center;flex:none;border:1px solid #e0e0e0;border-radius:50%;background:#fff;text-decoration:none;box-shadow:0 2px 6px #0002}.login-provider:hover{border-color:var(--accent);box-shadow:0 3px 10px #0003}.login-provider:focus-visible{outline:3px solid var(--accent);outline-offset:3px}.login-provider img{display:block;width:28px;height:28px}
+
+/* A focused editor and a small, consistently aligned reading-status marker. */
+#quick-entry-slot,#reading-editor-slot,#writing-quick-slot,#writing-editor-slot{min-width:0}
+#reading-editor,#writing-editor{max-width:760px;margin:0 auto}
+#reading-editor .entry,#writing-editor .entry{width:100%}
+.editor-back{margin-bottom:16px;white-space:normal;text-align:left}
+.edit-context{padding:12px 14px;border-left:3px solid var(--accent);background:var(--panel2);border-radius:0 9px 9px 0;overflow-wrap:anywhere}
+.writing-log-actions{display:flex;align-items:center;justify-content:flex-end;gap:14px;flex-wrap:wrap}
+.record-title{display:flex;align-items:center;gap:9px;min-width:0}
+.record-title>span:last-child{min-width:0;overflow-wrap:anywhere}
+.status-dot{width:10px;height:10px;flex:0 0 10px;border-radius:50%;background:#a99fa9}
+.status-finished{background:#e06670}.status-active{background:#56b784}.status-paused{background:#e6b849}.status-stopped{background:#a99fa9}
+html[data-theme=light] .status-finished{background:#b33142}
+html[data-theme=light] .status-active{background:#187343}
+html[data-theme=light] .status-paused{background:#9b6b05}
+html[data-theme=light] .status-stopped{background:#706770}
+input,select,textarea{min-width:0;max-width:100%}
+@media(max-width:650px){#quick-entry-slot,#writing-quick-slot{order:-1;width:100%}#reading-editor,#writing-editor{width:100%}.record-main{min-width:0}.record-count{margin-left:auto}.writing-log-actions{gap:8px}.writing-log-actions .linkbtn{white-space:normal;text-align:right}}
+@media(max-width:380px){nav{gap:0}nav button{min-width:0;padding:9px 2px;font-size:12px}}
+.ao3-import:disabled{opacity:.65;cursor:wait}

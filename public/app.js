@@ -3,7 +3,8 @@ const $=id=>document.getElementById(id);
 const STORE="juu-reading-journal-v1";
 const names=["Jan","Feb","Mär","Apr","Mai","Jun","Jul","Aug","Sep","Okt","Nov","Dez"];
 const fullMonths=["Januar","Februar","März","April","Mai","Juni","Juli","August","September","Oktober","November","Dezember"];
-const statusNames={finished:"Beendet",partial:"Weitergelesen",reread:"Re-Read",dnf:"Abgebrochen"};
+const statusNames={finished:"Beendet",partial:"Weitergelesen",paused:"Pausiert",reread:"Re-Read",dnf:"Abgebrochen"};
+const statusColors={finished:"finished",partial:"active",paused:"paused",reread:"finished",dnf:"stopped"};
 const formatNames={read:"Gelesen",podfic:"Podfic"};
 const fmt=n=>Number(n).toLocaleString("de-DE");
 const decimal=n=>Number(n).toLocaleString("de-DE",{maximumFractionDigits:1});
@@ -22,6 +23,9 @@ const uid=()=>globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+Math.ra
 let state={entries:window.initialJournal.reading.entries,goals:window.initialJournal.reading.goals,theme:window.initialJournal.reading.theme};
 let readingRevision=window.initialJournal.reading.revision, readingQueue=Promise.resolve(true), readingBlocked=false;
 let selectedYear=new Date().getFullYear(),view="overview",editing=null,toastTimer,storageHealthy=true;
+let quickDraft=null;
+let ao3FormVersion=0;
+const ao3Help="Füllt nur leere Felder. Die AO3-Wortzahl gilt für das gesamte Werk – bitte die tatsächlich gelesenen Wörter prüfen.";
 function saveState(){
  const snapshot=structuredClone(state);
  readingQueue=readingQueue.then(async()=>{
@@ -47,10 +51,23 @@ function metrics(list){
  return {words,finished,days,months,topMonth,longest,avgRating,rereads:list.filter(r=>r.status==="reread").length,entries:list.length};
 }
 function dateLabel(s){return new Date(s+"T12:00:00").toLocaleDateString("de-DE",{day:"2-digit",month:"short",year:"numeric"})}
-function dateRange(r){return dateLabel(r.date)+(r.endDate?" – "+dateLabel(r.endDate):"")}
+function dateRange(r){return "Beginn: "+dateLabel(r.date)+(r.endDate?" · Ende: "+dateLabel(r.endDate):"")}
 function empty(first,second){return '<div class="empty-state"><strong>'+esc(first)+'</strong>'+esc(second)+'</div>'}
-function showView(name,scroll=true){if(!["overview","library","writing","wrapped"].includes(name))name="overview";view=name;document.querySelectorAll(".view").forEach(s=>s.classList.toggle("hidden",s.id!==name));document.querySelectorAll("[data-view]").forEach(b=>{b.classList.toggle("active",b.dataset.view===name);b.setAttribute("aria-current",b.dataset.view===name?"page":"false")});const headings={overview:["Ein Jahr voller Geschichten.","Jede gelesene Seite zählt – auch um drei Uhr morgens."],library:["Deine Geschichten.","Alle Einträge, Re-Reads und Leseerlebnisse an einem Ort."],writing:["Deine eigenen Geschichten.","Halte fest, wie viele neue Wörter du geschrieben hast."],wrapped:["Dein Reading & Writing Wrapped.","Dein Jahr als Leserin und Autorin."]};$("page-title").textContent=headings[name][0];$("page-subtitle").textContent=headings[name][1];if(scroll)window.scrollTo({top:0,behavior:"smooth"});render()}
-function recordMarkup(r,actions=false){const title=r.title||"Ohne Titel",meta=[dateRange(r),statusNames[r.status],formatNames[r.format],r.fandom,r.ship,r.author?("von "+r.author):"",r.rating?"★ "+r.rating+"/5":""].filter(Boolean).join(" · ");return '<article class="record"><div class="record-main"><div class="record-title">'+esc(title)+'</div><div class="record-meta">'+esc(meta)+'</div>'+(actions&&r.notes?'<p class="record-notes">'+esc(r.notes)+'</p>':"")+(actions&&r.url?'<a href="'+esc(r.url)+'" target="_blank" rel="noopener noreferrer">Fanfiction öffnen</a>':"")+'</div><div class="record-count">'+fmt(r.words)+'<div class="record-meta">Wörter</div></div>'+(actions?'<div class="record-actions"><button class="mini" data-edit="'+esc(r.id)+'">Bearbeiten</button><button class="mini del" data-delete="'+esc(r.id)+'">Löschen</button></div>':"")+'</article>'}
+function showView(name,scroll=true,discard=false){
+ if(!["overview","library","reading-editor","writing","writing-editor","wrapped"].includes(name))name="overview";
+ if(["reading-editor","writing-editor"].includes(view)&&name!==view){
+  if(!discard&&!confirm("Eintrag verlassen? Nicht gespeicherte Änderungen gehen verloren."))return false;
+  if(view==="reading-editor"){
+   $("quick-entry-slot").append($("entry-panel"));resetForm();
+   if(quickDraft){for(const [key,value] of Object.entries(quickDraft.fields)){const field=$("entry-form").elements.namedItem(key);if(field)field.value=value}$("more").open=quickDraft.more;quickDraft=null}
+  }else restoreWritingDraft();
+ }
+ view=name;document.querySelectorAll(".view").forEach(s=>s.classList.toggle("hidden",s.id!==name));
+ document.querySelectorAll("[data-view]").forEach(b=>{const active=b.dataset.view===(name==="reading-editor"?"library":name==="writing-editor"?"writing":name);b.classList.toggle("active",active);b.setAttribute("aria-current",active?"page":"false")});
+ const headings={overview:["Ein Jahr voller Geschichten.","Jede gelesene Seite zählt – auch um drei Uhr morgens."],library:["Deine Geschichten.","Alle Einträge, Re-Reads und Leseerlebnisse an einem Ort."],"reading-editor":["Dein Leseeintrag.","Alle Angaben zu deiner Geschichte an einem Ort."],writing:["Deine eigenen Geschichten.","Halte fest, wie viele neue Wörter du geschrieben hast."],"writing-editor":["Dein Schreibeintrag.","Alle Angaben zu deiner Schreibsession an einem Ort."],wrapped:["Dein Reading & Writing Wrapped.","Dein Jahr als Leserin und Autorin."]};
+ $("page-title").textContent=headings[name][0];$("page-subtitle").textContent=headings[name][1];if(scroll)window.scrollTo({top:0,behavior:"smooth"});render();return true;
+}
+function recordMarkup(r,actions=false){const title=r.title||"Ohne Titel",meta=[dateRange(r),statusNames[r.status],formatNames[r.format],r.fandom,r.ship,r.author?("von "+r.author):"",r.rating?"★ "+r.rating+"/5":""].filter(Boolean).join(" · ");return '<article class="record"><div class="record-main"><div class="record-title"><span class="status-dot status-'+statusColors[r.status]+'" aria-hidden="true"></span><span>'+esc(title)+'</span></div><div class="record-meta">'+esc(meta)+'</div>'+(actions&&r.notes?'<p class="record-notes">'+esc(r.notes)+'</p>':"")+(actions&&r.url?'<a href="'+esc(r.url)+'" target="_blank" rel="noopener noreferrer">Fanfiction öffnen</a>':"")+'</div><div class="record-count">'+fmt(r.words)+'<div class="record-meta">Wörter</div></div>'+(actions?'<div class="record-actions"><button class="mini" data-edit="'+esc(r.id)+'">Bearbeiten</button><button class="mini del" data-delete="'+esc(r.id)+'">Löschen</button></div>':"")+'</article>'}
 function newest(list){return [...list].sort((a,b)=>b.date.localeCompare(a.date)||state.entries.indexOf(b)-state.entries.indexOf(a))}
 function ranking(list,key,id){let counts=new Map();list.forEach(r=>{let name=r[key].trim();if(!name)return;let k=name.toLocaleLowerCase("de-DE");const a=counts.get(k)||{name,words:0};a.words+=r.words;counts.set(k,a)});let items=[...counts.values()].sort((a,b)=>b.words-a.words).slice(0,6);const total=items.reduce((s,r)=>s+r.words,0);$(id).innerHTML=items.length?items.map(r=>'<div><div class="rankrow"><span>'+esc(r.name)+'</span><strong>'+fmt(r.words)+' Wörter</strong></div><div class="ranktrack"><div class="rankbar" style="width:'+Math.round(100*r.words/items[0].words)+'%"></div></div></div>').join(""):empty("Noch keine Angaben","Trage Fandom oder Ship bei deinen Einträgen ein.");return {items,total}}
 function detail(label,value){return '<div class="detail-line"><span>'+esc(label)+'</span><strong>'+esc(value)+'</strong></div>'}
@@ -71,16 +88,35 @@ function render(){
  $("wrap-details").innerHTML=detail("Beendete Fics (inkl. Re-Reads)",fmt(m.finished))+detail("Re-Reads beendet",fmt(m.rereads))+detail("Leseeinträge",fmt(m.entries))+detail("Lesetage",fmt(m.days))+detail("Ø Wörter pro Lesetag",m.days?fmt(Math.round(m.words/m.days)):"–")+detail("Leseziel erreicht",fmt(pct)+" %");
  if(typeof renderWriting==="function")renderWriting();
 }
-function resetForm(){editing=null;$("entry-form").reset();$("date").value=defaultDate();$("form-title").textContent="Lesen festhalten";$("save").textContent="Eintrag speichern";$("cancel-edit").classList.add("hidden");$("more").open=false}
-function goEntry(){showView("overview",false);$("entry-panel").scrollIntoView({behavior:"smooth",block:"start"});$("word-input").focus({preventScroll:true})}
-function edit(id){const r=state.entries.find(x=>x.id===id);if(!r)return;editing=id;for(const [field,key] of Object.entries({"word-input":"words","fic-title":"title","date":"date","end-date":"endDate","format":"format","status":"status","fandom":"fandom","ship":"ship","author":"author","url":"url","rating":"rating","notes":"notes"}))$(field).value=r[key]??"";$("more").open=!!(r.fandom||r.ship||r.author||r.url||r.rating||r.notes);$("form-title").textContent="Eintrag bearbeiten";$("save").textContent="Änderungen speichern";$("cancel-edit").classList.remove("hidden");goEntry()}
-$("entry-form").addEventListener("submit",async e=>{e.preventDefault();const f=Object.fromEntries(new FormData(e.target));f.words=Number(f.words);if(f.url&&!safeUrl(f.url)){toast("Bitte einen gültigen http(s)-Link eingeben.");return}if(f.endDate&&f.endDate<f.date){toast("Das Enddatum darf nicht vor dem Beginn liegen.");return}let record=cleanRecord({...f,id:editing||uid()});if(!record){toast("Bitte gültige Daten und eine positive ganze Wortanzahl eingeben.");return}if(editing)state.entries=state.entries.map(r=>r.id===editing?record:r);else state.entries.push(record);const ok=await saveState();selectedYear=Number(record.date.slice(0,4));addYears();resetForm();render();if(ok)toast("Gespeichert! ✦ "+fmt(record.words)+" Wörter")});
-$("cancel-edit").addEventListener("click",()=>{resetForm();toast("Bearbeitung abgebrochen.")});
+function resetForm(){ao3FormVersion++;editing=null;$("entry-form").reset();$("ao3-import-status").textContent=ao3Help;$("date").value=defaultDate();$("form-title").textContent="Lesen festhalten";$("edit-context").textContent="";$("edit-context").classList.add("hidden");$("save").textContent="Eintrag speichern";$("cancel-edit").classList.add("hidden");$("more").open=false}
+function goEntry(record=null){quickDraft={fields:Object.fromEntries(new FormData($("entry-form"))),more:$("more").open};resetForm();$("reading-editor-slot").append($("entry-panel"));editing=record?.id||null;if(record){for(const [field,key] of Object.entries({"word-input":"words","fic-title":"title","date":"date","end-date":"endDate","format":"format","status":"status","fandom":"fandom","ship":"ship","author":"author","url":"url","rating":"rating","notes":"notes"}))$(field).value=record[key]??"";$("more").open=!!(record.fandom||record.ship||record.author||record.url||record.rating||record.notes);$("form-title").textContent="Eintrag bearbeiten";$("edit-context").textContent="Du bearbeitest: "+(record.title||"Ohne Titel");$("edit-context").classList.remove("hidden");$("save").textContent="Änderungen speichern"}else $("form-title").textContent="Neuer Leseeintrag";$("cancel-edit").textContent=record?"Bearbeiten abbrechen":"Abbrechen";$("cancel-edit").classList.remove("hidden");showView("reading-editor");$("word-input").focus({preventScroll:true})}
+function edit(id){const r=state.entries.find(x=>x.id===id);if(r)goEntry(r)}
+$("ao3-import").addEventListener("click",async()=>{
+ const link=$("url").value.trim(),version=ao3FormVersion;
+ if(!link){$("ao3-import-status").textContent="Bitte zuerst einen AO3-Werk-Link eingeben.";return}
+ $("ao3-import").disabled=true;$("ao3-import-status").textContent="AO3-Daten werden abgerufen …";
+ try{
+  const response=await fetch("/api/ao3/metadata",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({url:link})});
+  const data=await response.json();
+  if(version!==ao3FormVersion||$("url").value.trim()!==link)return;
+  if(!response.ok)throw Error(data.error||"AO3-Daten konnten nicht geladen werden.");
+  let filled=0;
+  for(const [id,key] of [["fic-title","title"],["author","author"],["fandom","fandom"],["ship","ship"],["word-input","words"]]){
+   if(!$(id).value&&data[key]){$(id).value=data[key];filled++}
+  }
+  if((data.author&&$("author").value===data.author)||(data.fandom&&$("fandom").value===data.fandom)||(data.ship&&$("ship").value===data.ship))$("more").open=true;
+  $("ao3-import-status").textContent=(filled?"Leere Felder ausgefüllt.":"Keine leeren Felder mit verfügbaren Daten gefunden.")+" Erstes Fandom und erste Beziehung; die Wortzahl gilt für das gesamte Werk.";
+ }catch(error){if(version===ao3FormVersion&&$("url").value.trim()===link)$("ao3-import-status").textContent=error.message||"AO3-Daten konnten nicht geladen werden."}
+ finally{$("ao3-import").disabled=false}
+});
+$("entry-form").addEventListener("submit",async e=>{e.preventDefault();const f=Object.fromEntries(new FormData(e.target));f.words=Number(f.words);if(f.url&&!safeUrl(f.url)){toast("Bitte einen gültigen http(s)-Link eingeben.");return}if(f.endDate&&f.endDate<f.date){toast("Das Enddatum darf nicht vor dem Beginn liegen.");return}let record=cleanRecord({...f,id:editing||uid()});if(!record){toast("Bitte gültige Daten und eine positive ganze Wortanzahl eingeben.");return}if(editing)state.entries=state.entries.map(r=>r.id===editing?record:r);else state.entries.push(record);const ok=await saveState();selectedYear=Number(record.date.slice(0,4));addYears();if(ok){if(view==="reading-editor")showView("library",true,true);else resetForm();render();toast("Gespeichert! ✦ "+fmt(record.words)+" Wörter")}else render()});
+$("cancel-edit").addEventListener("click",()=>showView("library"));
+$("editor-back").addEventListener("click",()=>showView("library"));
 $("year").addEventListener("change",e=>{selectedYear=Number(e.target.value);if(!editing)$("date").value=defaultDate();render()});
 document.querySelectorAll("[data-view]").forEach(b=>b.addEventListener("click",()=>showView(b.dataset.view)));
 document.querySelectorAll("[data-goto]").forEach(b=>b.addEventListener("click",()=>showView(b.dataset.goto)));
 document.querySelector(".brand").addEventListener("click",e=>{e.preventDefault();showView("overview")});
-$("new-entry").addEventListener("click",()=>{resetForm();goEntry()});
+$("new-entry").addEventListener("click",()=>goEntry());
 $("all-records").addEventListener("click",async e=>{const b=e.target.closest("button");if(!b)return;if(b.dataset.edit)edit(b.dataset.edit);if(b.dataset.delete&&confirm("Diesen Leseeintrag wirklich löschen?")){state.entries=state.entries.filter(r=>r.id!==b.dataset.delete);const ok=await saveState();render();if(ok)toast("Eintrag gelöscht.")}});
 for(const id of ["search","filter","sort"])$(id).addEventListener(id==="search"?"input":"change",render);
 $("theme").addEventListener("click",()=>{state.theme=state.theme==="dark"?"light":"dark";applyTheme();saveState()});

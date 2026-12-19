@@ -50,6 +50,10 @@ test("PostgreSQL: authentication, isolation, import and conflict detection", { s
     };
     const a = await login(users[0]);
     const b = await login(users[1]);
+    const lookup = (body, cookie) => request("/api/ao3/metadata", { method: "POST", headers: { ...(cookie ? { cookie } : {}), "content-type": "application/json" }, body: JSON.stringify(body) });
+    assert.equal((await lookup({ url: "https://archiveofourown.org/works/123" })).status, 401);
+    assert.equal((await lookup({ url: "http://127.0.0.1/works/123" }, a)).status, 400);
+    assert.equal((await lookup({ url: "https://archiveofourown.org.evil.test/works/123" }, a)).status, 400);
     assert.equal((await request("/api/admin/users", { headers: { cookie: a } })).status, 200);
     assert.equal((await request("/api/admin/users", { headers: { cookie: b } })).status, 403);
     const createUser = (body) => request("/api/admin/users", { method: "POST", headers: { cookie: a, "content-type": "application/json" }, body: JSON.stringify(body) });
@@ -86,13 +90,13 @@ test("PostgreSQL: authentication, isolation, import and conflict detection", { s
     const link = await request("/auth/google/link", { method: "POST", headers: { cookie: a } });
     assert.equal(new URL((await link.json()).url).hostname, "accounts.google.com");
     const journal = await (await request("/api/journal", { headers: { cookie: a } })).json();
-    const record = { id: "shared-id", date: "2026-03-20", endDate: "2026-03-22", format: "podfic", words: 100, status: "finished", title: "Test", fandom: "", ship: "", author: "", url: "", rating: null, notes: "" };
+    const record = { id: "shared-id", date: "2026-03-20", endDate: "2026-03-22", format: "podfic", words: 100, status: "paused", title: "Test", fandom: "", ship: "", author: "", url: "", rating: null, notes: "" };
     const state = { ...journal.reading, entries: [record] };
     const update = () => request("/api/journal/reading", { method: "PUT", headers: { cookie: a, "content-type": "application/json" }, body: JSON.stringify(state) });
     assert.equal((await update()).status, 200);
     assert.equal((await update()).status, 409);
     assert.deepEqual((await (await request("/api/journal", { headers: { cookie: a } })).json()).reading.entries, [record]);
-    const writingRecord = { id: "writing-range", date: "2026-03-21", endDate: "2026-03-23", words: 150, project: "", fandom: "", chapter: "", notes: "" };
+    const writingRecord = { id: "writing-range", date: "2026-03-21", endDate: "2026-03-23", status: "active", words: 150, project: "", fandom: "", chapter: "", notes: "" };
     const writingUpdate = await request("/api/journal/writing", { method: "PUT", headers: { cookie: a, "content-type": "application/json" }, body: JSON.stringify({ ...journal.writing, entries: [writingRecord] }) });
     assert.equal(writingUpdate.status, 200);
     const accountBackup = await (await request("/api/backup", { headers: { cookie: a } })).json();

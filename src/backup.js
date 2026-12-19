@@ -1,8 +1,9 @@
 // Compatibility boundary for the original version-1 journal backup.
 import { randomUUID } from "node:crypto";
 
-const statuses = new Set(["finished", "partial", "reread", "dnf"]);
+const statuses = new Set(["finished", "partial", "paused", "reread", "dnf"]);
 const formats = new Set(["read", "podfic"]);
+const writingStatuses = new Set(["active", "finished"]);
 const clean = (value, max) => String(value ?? "").trim().slice(0, max);
 const validWords = n => Number.isSafeInteger(n) && n >= 1 && n <= 1000000000;
 const validDate = value => {
@@ -36,9 +37,10 @@ export function readingRecord(r) {
 export function writingRecord(r) {
   if (!r || typeof r !== "object" || !validDate(r.date) || !validWords(r.words)) return null;
   if (r.endDate != null && r.endDate !== "" && (!validDate(r.endDate) || r.endDate < r.date)) return null;
+  if (r.status != null && r.status !== "" && !writingStatuses.has(r.status)) return null;
   return {
     id: clean(r.id, 150) || randomUUID(), date: r.date, words: r.words,
-    ...(r.endDate ? { endDate: r.endDate } : {}),
+    ...(r.endDate ? { endDate: r.endDate } : {}), ...(r.status ? { status: r.status } : {}),
     project: clean(r.project, 300), fandom: clean(r.fandom, 160),
     chapter: clean(r.chapter, 160), notes: clean(r.notes, 3000)
   };

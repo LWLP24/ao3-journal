@@ -1,5 +1,5 @@
 import { pool, transaction } from "./db.js";
-import { cleanGoals, parseBackup, readingRecord, writingRecord, exportBackup } from "./backup.js";
+import { cleanGoals, cleanTropeNames, parseBackup, readingRecord, writingRecord, exportBackup } from "./backup.js";
 
 const tables = { reading: "reading_entries", writing: "writing_entries" };
 const revisions = { reading: "reading_revision", writing: "writing_revision" };
@@ -21,6 +21,10 @@ export async function getJournal(userId) {
     const row = (await client.query("SELECT * FROM journal_revisions WHERE user_id=$1 FOR SHARE", [userId])).rows[0];
     const reading = await readKind(client, userId, "reading", row.reading_revision);
     reading.theme = row.theme;
+    reading.customTropes = (await client.query(
+      "SELECT name FROM custom_tropes WHERE user_id=$1 ORDER BY lower(name), name",
+      [userId]
+    )).rows.map(r => r.name);
     return { reading, writing: await readKind(client, userId, "writing", row.writing_revision) };
   });
 }
@@ -28,9 +32,13 @@ export async function getJournal(userId) {
 function validateState(kind, value) {
   if (!value || !Array.isArray(value.entries) || !Number.isSafeInteger(value.revision) || value.revision < 0) throw new Error("Ungültige Daten");
   if (kind === "reading" && !["light", "dark"].includes(value.theme)) throw new Error("Ungültiges Theme");
+  const customTropes = kind === "reading" && Object.hasOwn(value, "customTropes")
+    ? cleanTropeNames(value.customTropes, 50)
+    : null;
+  if (kind === "reading" && Object.hasOwn(value, "customTropes") && !customTropes) throw new Error("Ungültige eigene Tropes");
   const entries = value.entries.map(kind === "reading" ? readingRecord : writingRecord);
   if (entries.some(r => !r) || new Set(entries.map(r => r.id)).size !== entries.length) throw new Error("Ungültige oder doppelte Einträge");
-  return { entries, goals: cleanGoals(value.goals), theme: value.theme, revision: value.revision };
+  return { entries, goals: cleanGoals(value.goals), customTropes, theme: value.theme, revision: value.revision };
 }
 
 export async function replaceKind(userId, kind, input) {
@@ -43,6 +51,12 @@ export async function replaceKind(userId, kind, input) {
     await client.query(`DELETE FROM ${tables[kind]} WHERE user_id=$1`, [userId]);
     for (const [position, entry] of state.entries.entries()) {
       await client.query(`INSERT INTO ${tables[kind]} (user_id,id,position,data) VALUES ($1,$2,$3,$4)`, [userId, entry.id, position, entry]);
+    }
+    if (kind === "reading" && state.customTropes !== null) {
+      await client.query("DELETE FROM custom_tropes WHERE user_id=$1", [userId]);
+      for (const name of state.customTropes) {
+        await client.query("INSERT INTO custom_tropes(user_id,name) VALUES($1,$2)", [userId, name]);
+      }
     }
     await client.query("DELETE FROM goals WHERE user_id=$1 AND kind=$2", [userId, kind]);
     for (const [year, words] of Object.entries(state.goals)) {
@@ -72,6 +86,12 @@ export async function importBackup(userId, input) {
         await client.query("INSERT INTO goals(user_id,kind,year,words) VALUES($1,$2,$3,$4) ON CONFLICT DO NOTHING", [userId, kind, year, words]);
       }
       await client.query(`UPDATE journal_revisions SET ${revisions[kind]}=${revisions[kind]}+1 WHERE user_id=$1`, [userId]);
+    }
+    for (const name of backup.customTropes) {
+      await client.query(
+        "INSERT INTO custom_tropes(user_id,name) VALUES($1,$2) ON CONFLICT DO NOTHING",
+        [userId, name]
+      );
     }
     return counts;
   });

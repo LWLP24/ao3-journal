@@ -20,6 +20,7 @@ async function bootstrap() {
   if (!response.ok) throw new Error("Daten konnten nicht geladen werden.");
   window.initialJournal = await response.json();
   await loadScript("/app.js");
+  await loadScript("/writing-metrics.js");
   await loadScript("/writing.js");
   const [available, account] = await Promise.all([
     fetch("/api/auth/providers").then(r => r.json()),

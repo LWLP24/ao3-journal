@@ -32,19 +32,30 @@
       <section class="panel"><div class="panelhead"><div><h2>Zuletzt gelesen</h2><p>Deine letzten Einträge</p></div><button class="linkbtn" data-goto="library">Alle anzeigen</button></div><div id="recent" class="records"></div></section>
     </div>
     <div id="quick-entry-slot"><section class="panel entry" id="entry-panel">
-      <div class="panelhead"><div><p class="eyebrow">READ. LOG. REPEAT.</p><h2 id="form-title">Lesen festhalten</h2><p>Nur die gelesenen Wörter sind Pflicht.</p></div><span class="inkmark" aria-hidden="true">✦</span></div>
+      <div class="panelhead"><div><p class="eyebrow">READ. LOG. REPEAT.</p><h2 id="form-title">Lesen festhalten</h2><p>Wortanzahl und Lesedatum sind Pflicht.</p></div><span class="inkmark" aria-hidden="true">✦</span></div>
       <p class="edit-context hidden" id="edit-context"></p>
       <form id="entry-form">
-        <label for="url">AO3-Link (optional)</label><input id="url" name="url" type="url" placeholder="https://archiveofourown.org/works/…" maxlength="1500">
-        <button type="button" class="secondary ao3-import" id="ao3-import">Öffentliche AO3-Daten abrufen</button>
-        <p class="hint" id="ao3-import-status" role="status">Füllt nur leere Felder. Die AO3-Wortzahl gilt für das gesamte Werk – bitte die tatsächlich gelesenen Wörter prüfen.</p>
+        <label for="url">AO3-Link</label><input id="url" name="url" type="url" placeholder="https://archiveofourown.org/works/…" maxlength="1500">
+        <p class="hint">Titel, Autor:in und Wortzahl bitte manuell eintragen.</p>
         <label for="word-input">Gelesene Wörter *</label><input id="word-input" name="words" type="number" step="1" min="1" max="1000000000" inputmode="numeric" placeholder="z. B. 25000" required>
         <label for="fic-title">Titel</label><input id="fic-title" name="title" placeholder="Name der Fanfiction" maxlength="300">
-        <label for="date">Lesedatum / Beginn</label><input type="date" id="date" name="date" required>
-        <label for="end-date">Enddatum (optional)</label><input type="date" id="end-date" name="endDate">
+        <label for="date">Lesedatum / Beginn *</label><input type="date" id="date" name="date" required>
+        <label for="end-date">Enddatum</label><input type="date" id="end-date" name="endDate">
         <label for="status">Lesestatus</label><select id="status" name="status"><option value="finished">Fic beendet</option><option value="partial">Weitergelesen / angefangen</option><option value="paused">Pausiert</option><option value="reread">Re-Read beendet</option><option value="dnf">Abgebrochen</option></select>
         <label for="format">Format</label><select id="format" name="format"><option value="">Keine Angabe</option><option value="read">Gelesen</option><option value="podfic">Podfic</option></select>
         <p class="hint">Wörter und Lesetag werden dem Beginn zugeordnet; bei einzelnen Lesetagen nur die jeweils neu gelesenen Wörter eintragen.</p>
+        <details id="tropes-section" open>
+          <summary class="tropes-summary"><span>Tropes</span></summary>
+          <p class="hint">Wähle passende Tropes aus. Deine Auswahl wird am Eintrag gespeichert.</p>
+          <label for="trope-search">Tropes suchen</label><input id="trope-search" type="search" placeholder="z. B. Slow Burn" autocomplete="off">
+          <div id="trope-options" class="trope-options" role="group" aria-label="Verfügbare Tropes"></div>
+          <button type="button" class="linkbtn trope-more hidden" id="trope-more">Weniger anzeigen</button>
+          <div class="custom-trope">
+            <label for="custom-trope-input">Eigener Trope</label>
+            <div class="custom-trope-row"><input id="custom-trope-input" maxlength="80" placeholder="Dein eigener Trope"><button type="button" class="secondary" id="custom-trope-add">Hinzufügen</button></div>
+            <p class="hint">Wird beim Speichern dieses Eintrags in deinem Konto hinterlegt.</p>
+          </div>
+        </details>
         <details id="more"><summary>Fandom, Ship &amp; Bewertung</summary>
           <label for="fandom">Fandom</label><input id="fandom" name="fandom" list="fandoms" placeholder="z. B. Star Trek" maxlength="160"><datalist id="fandoms"><option>Star Trek</option><option>Marvel</option><option>Harry Potter</option><option>DC</option><option>Criminal Minds</option><option>Glee</option></datalist>
           <label for="ship">Ship</label><input id="ship" name="ship" list="ships" placeholder="z. B. Kirk/Spock" maxlength="160"><datalist id="ships"><option>Spirk</option><option>Prongsfoot</option></datalist>
@@ -59,7 +70,7 @@
   </div>
 </section>
 <section id="library" class="view hidden">
-  <section class="panel"><div class="panelhead"><div><h2 id="library-title">Dein Lesetagebuch</h2><p id="library-count">0 Einträge</p></div><button class="mainbtn compact" id="new-entry">+ Eintrag</button></div><div class="filterrow"><input id="search" type="search" placeholder="Titel, Fandom oder Ship suchen…" aria-label="Einträge suchen"><select id="filter" aria-label="Lesestatus filtern"><option value="">Alle Status</option><option value="finished">Beendet</option><option value="partial">Weitergelesen</option><option value="paused">Pausiert</option><option value="reread">Re-Read</option><option value="dnf">Abgebrochen</option></select><select id="sort" aria-label="Einträge sortieren"><option value="newest">Neueste zuerst</option><option value="longest">Meiste Wörter</option><option value="rating">Beste Bewertung</option></select></div><div id="all-records" class="records"></div></section>
+  <section class="panel"><div class="panelhead"><div><h2 id="library-title">Dein Lesetagebuch</h2><p id="library-count">0 Einträge</p></div><button class="mainbtn compact" id="new-entry">+ Eintrag</button></div><div class="filterrow"><input id="search" type="search" placeholder="Titel, Fandom oder Ship suchen…" aria-label="Einträge suchen"><select id="filter" aria-label="Lesestatus filtern"><option value="">Alle Status</option><option value="finished">Beendet</option><option value="partial">Weitergelesen</option><option value="paused">Pausiert</option><option value="reread">Re-Read</option><option value="dnf">Abgebrochen</option></select><select id="sort" aria-label="Einträge sortieren"><option value="newest">Neueste zuerst</option><option value="longest">Meiste Wörter</option><option value="rating">Beste Bewertung</option></select><details id="library-trope-filter" class="library-trope-filter"><summary><span id="library-trope-filter-label">Alle Tropes</span></summary><div class="trope-filter-menu"><label for="library-trope-search">Tropes suchen</label><input id="library-trope-search" type="search" placeholder="Trope eingeben"><p class="hint">Zeigt Einträge mit mindestens einem ausgewählten Trope.</p><div id="library-trope-options" class="trope-filter-options" role="group" aria-label="Nach Tropes filtern"></div><button type="button" class="linkbtn" id="library-trope-clear">Filter zurücksetzen</button></div></details></div><div id="all-records" class="records"></div></section>
 </section>
 <section id="reading-editor" class="view hidden">
   <button type="button" class="linkbtn editor-back" id="editor-back">Zurück zur Leseliste</button>
@@ -69,7 +80,7 @@
   <div class="stats">
     <article class="stat writing-primary"><span class="statlabel">Geschriebene Wörter</span><strong id="written">0</strong><small id="writing-year-caption">im Jahr 2027</small></article>
     <article class="stat"><span class="statlabel">Schreibsessions</span><strong id="writing-sessions">0</strong><small>erfasste Einträge</small></article>
-    <article class="stat"><span class="statlabel">Schreibtage</span><strong id="writing-days">0</strong><small>mit einem Eintrag</small></article>
+     <article class="stat"><span class="statlabel">Schreibtage</span><strong id="writing-days">0</strong><small>im erfassten Zeitraum</small></article>
     <article class="stat"><span class="statlabel">Ø pro Schreibtag</span><strong id="writing-average">0</strong><small>Wörter</small></article>
   </div>
   <div class="dashboard">
@@ -84,10 +95,10 @@
       <form id="writing-form">
         <label for="written-input">Neu geschriebene Wörter *</label><input id="written-input" name="words" type="number" step="1" min="1" max="1000000000" inputmode="numeric" placeholder="z. B. 1500" required>
         <label for="writing-project">Titel / Projekt</label><input id="writing-project" name="project" list="writing-project-options" placeholder="Name deiner Geschichte" maxlength="300"><datalist id="writing-project-options"></datalist>
-        <label for="writing-date">Schreibdatum / Beginn</label><input type="date" id="writing-date" name="date" required>
-        <label for="writing-end-date">Enddatum (optional)</label><input type="date" id="writing-end-date" name="endDate">
+        <label for="writing-date">Schreibdatum / Beginn *</label><input type="date" id="writing-date" name="date" required>
+        <label for="writing-end-date">Enddatum</label><input type="date" id="writing-end-date" name="endDate">
         <label for="writing-status">Status</label><select id="writing-status" name="status"><option value="">Keine Angabe</option><option value="active">In Arbeit</option><option value="finished">Abgeschlossen</option></select>
-        <p class="hint">Wörter und Schreibtag werden dem Beginn zugeordnet.</p>
+        <p class="hint">Bei Zeiträumen verteilt die Statistik die Gesamtwortzahl gleichmäßig auf die eingeschlossenen Kalendertage. Das ist ein Näherungswert, keine tägliche Messung.</p>
         <details id="writing-more"><summary>Fandom, Kapitel &amp; Notiz</summary>
           <label for="writing-fandom">Fandom</label><input id="writing-fandom" name="fandom" list="fandoms" placeholder="z. B. Star Trek" maxlength="160">
           <label for="writing-chapter">Kapitel / Szene</label><input id="writing-chapter" name="chapter" placeholder="z. B. Kapitel 3" maxlength="160">
@@ -112,7 +123,7 @@
 </section>
  <footer>Made for Juu <span>♥</span> <button class="linkbtn" id="footer-backup">Backup &amp; Export</button><small class="app-version">Version v__APP_VERSION__</small></footer>
 </main>
-<dialog id="settings-dialog"><div class="dialoghead"><h2>Deine Einstellungen</h2><button class="icon" data-close="settings-dialog" aria-label="Schließen">×</button></div><form id="goal-form"><label for="goal-input">Wortziel für das ausgewählte Jahr</label><input id="goal-input" type="number" min="1" max="1000000000" step="1" inputmode="numeric" required><button class="mainbtn" type="submit">Leseziel speichern</button></form><hr><h3>Deine Daten sichern</h3><p class="hint">Deine Lese- und Schreibeinträge werden auf dem Server gespeichert. Erstelle zusätzlich regelmäßig ein Backup.</p><div class="backup-actions"><button class="secondary" id="json-export">Alle Einträge sichern (JSON)</button><button class="secondary" id="csv-export">Leseliste exportieren (CSV)</button><button class="secondary" id="import-button">Backup importieren</button><input id="import-file" type="file" accept=".json,application/json" hidden></div><hr><h3>Anmeldung verknüpfen</h3><p class="hint">Verknüpfe weitere Anmeldearten mit diesem Konto.</p><div id="account-providers" class="backup-actions"></div><p id="admin-link" class="hidden"><a href="/admin.html">Administration öffnen</a></p><button class="secondary" id="logout" type="button">Abmelden</button></dialog>
-<dialog id="writing-goal-dialog"><div class="dialoghead"><h2>Dein Schreibziel</h2><button class="icon" data-close="writing-goal-dialog" aria-label="Schließen">×</button></div><form id="writing-goal-form"><label for="writing-goal-input">Wortziel für das ausgewählte Jahr</label><input id="writing-goal-input" type="number" min="1" max="1000000000" step="1" inputmode="numeric" required><button class="mainbtn writing-save" type="submit">Schreibziel speichern</button></form></dialog>
+<dialog id="settings-dialog"><div class="dialoghead"><h2>Deine Einstellungen</h2><button class="icon" data-close="settings-dialog" aria-label="Schließen">×</button></div><form id="goal-form"><label for="goal-input">Wortziel für das ausgewählte Jahr *</label><input id="goal-input" type="number" min="1" max="1000000000" step="1" inputmode="numeric" required><button class="mainbtn" type="submit">Leseziel speichern</button></form><hr><h3>Deine Daten sichern</h3><p class="hint">Deine Lese- und Schreibeinträge werden auf dem Server gespeichert. Erstelle zusätzlich regelmäßig ein Backup.</p><div class="backup-actions"><button class="secondary" id="json-export">Alle Einträge sichern (JSON)</button><button class="secondary" id="csv-export">Leseliste exportieren (CSV)</button><button class="secondary" id="import-button">Backup importieren</button><input id="import-file" type="file" accept=".json,application/json" hidden></div><hr><h3>Anmeldung verknüpfen</h3><p class="hint">Verknüpfe weitere Anmeldearten mit diesem Konto.</p><div id="account-providers" class="backup-actions"></div><p id="admin-link" class="hidden"><a href="/admin.html">Administration öffnen</a></p><button class="secondary" id="logout" type="button">Abmelden</button></dialog>
+<dialog id="writing-goal-dialog"><div class="dialoghead"><h2>Dein Schreibziel</h2><button class="icon" data-close="writing-goal-dialog" aria-label="Schließen">×</button></div><form id="writing-goal-form"><label for="writing-goal-input">Wortziel für das ausgewählte Jahr *</label><input id="writing-goal-input" type="number" min="1" max="1000000000" step="1" inputmode="numeric" required><button class="mainbtn writing-save" type="submit">Schreibziel speichern</button></form></dialog>
 <div id="toast" role="status" aria-live="polite"></div>
 </body></html>

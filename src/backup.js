@@ -6,6 +6,19 @@ const formats = new Set(["read", "podfic"]);
 const writingStatuses = new Set(["active", "finished"]);
 const clean = (value, max) => String(value ?? "").trim().slice(0, max);
 const validWords = n => Number.isSafeInteger(n) && n >= 1 && n <= 1000000000;
+export function cleanTropeNames(value = [], maxCount = 100) {
+  if (!Array.isArray(value) || value.length > maxCount) return null;
+  const result = [], seen = new Set();
+  for (const item of value) {
+    if (typeof item !== "string" || !item.trim() || item.trim().length > 80) return null;
+    const name = item.trim(), key = name.toLocaleLowerCase("de-DE");
+    if (!seen.has(key)) {
+      result.push(name);
+      seen.add(key);
+    }
+  }
+  return result;
+}
 const validDate = value => {
   if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   const date = new Date(value + "T00:00:00Z");
@@ -24,13 +37,15 @@ export function readingRecord(r) {
   if (!r || typeof r !== "object" || !validDate(r.date) || !validWords(r.words) || !statuses.has(r.status)) return null;
   if (r.endDate != null && r.endDate !== "" && (!validDate(r.endDate) || r.endDate < r.date)) return null;
   if (r.format != null && r.format !== "" && !formats.has(r.format)) return null;
+  const tropes = cleanTropeNames(r.tropes ?? []);
+  if (!tropes) return null;
   return {
     id: clean(r.id, 150) || randomUUID(), date: r.date, words: r.words, status: r.status,
     ...(r.endDate ? { endDate: r.endDate } : {}), ...(r.format ? { format: r.format } : {}),
     title: clean(r.title, 300), fandom: clean(r.fandom, 160), ship: clean(r.ship, 160),
     author: clean(r.author, 160), url: safeUrl(r.url),
     rating: [1, 2, 3, 4, 5].includes(Number(r.rating)) ? Number(r.rating) : null,
-    notes: clean(r.notes, 3000)
+    notes: clean(r.notes, 3000), tropes
   };
 }
 
@@ -71,12 +86,15 @@ export function parseBackup(value) {
     if (!value.writing || typeof value.writing !== "object") throw new Error("Ungültige Schreibeinträge");
     writing = { entries: records(value.writing.entries, writingRecord), goals: cleanGoals(value.writing.goals) };
   }
-  return { entries: reading, goals: cleanGoals(value.goals), writing };
+  const customTropes = cleanTropeNames(value.customTropes ?? [], 50);
+  if (!customTropes) throw new Error("Ungültige eigene Tropes");
+  return { entries: reading, goals: cleanGoals(value.goals), writing, customTropes };
 }
 
 export function exportBackup(reading, writing, now = new Date()) {
   return {
     version: 1, exportedAt: now.toISOString(), entries: reading.entries,
-    goals: reading.goals, theme: reading.theme, writing: { entries: writing.entries, goals: writing.goals }
+    goals: reading.goals, theme: reading.theme, customTropes: reading.customTropes || [],
+    writing: { entries: writing.entries, goals: writing.goals }
   };
 }

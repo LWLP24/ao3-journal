@@ -2,13 +2,13 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { exportBackup, parseBackup, readingRecord, writingRecord } from "../src/backup.js";
 
-const reading = { id: "legacy-id", date: "2026-03-20", words: 100, status: "finished", title: "Test", fandom: "", ship: "", author: "", url: "", rating: null, notes: "" };
+const reading = { id: "legacy-id", date: "2026-03-20", words: 100, status: "finished", title: "Test", fandom: "", ship: "", author: "", url: "", rating: null, notes: "", tropes: [] };
 const writing = { id: "same-id", date: "2026-03-21", words: 50, project: "", fandom: "", chapter: "", notes: "" };
 
 test("v1 export keeps original field shape and roundtrips", () => {
-  const backup = exportBackup({ entries: [reading], goals: { 2026: 1000 }, theme: "light" }, { entries: [writing], goals: { 2026: 100 } }, new Date("2026-01-01T00:00:00Z"));
-  assert.deepEqual(Object.keys(backup), ["version", "exportedAt", "entries", "goals", "theme", "writing"]);
-  assert.deepEqual(parseBackup(backup), { entries: [reading], goals: { 2026: 1000 }, writing: { entries: [writing], goals: { 2026: 100 } } });
+  const backup = exportBackup({ entries: [reading], goals: { 2026: 1000 }, theme: "light", customTropes: ["Time Loop"] }, { entries: [writing], goals: { 2026: 100 } }, new Date("2026-01-01T00:00:00Z"));
+  assert.deepEqual(Object.keys(backup), ["version", "exportedAt", "entries", "goals", "theme", "customTropes", "writing"]);
+  assert.deepEqual(parseBackup(backup), { entries: [reading], goals: { 2026: 1000 }, writing: { entries: [writing], goals: { 2026: 100 } }, customTropes: ["Time Loop"] });
 });
 
 test("old backups without writing and invalid entries", () => {
@@ -45,6 +45,18 @@ test("paused reading status survives backups alongside the existing statuses", (
     assert.deepEqual(parseBackup({ version: 1, entries: [entry] }).entries, [entry]);
   }
   assert.equal(readingRecord({ ...reading, status: "unknown" }), null);
+});
+
+test("custom tropes are trimmed, deduplicated and retained by reading backups", () => {
+  const entry = { ...reading, tropes: [" Slow Burn ", "Enemies to Lovers", "slow burn"] };
+  assert.deepEqual(readingRecord(entry).tropes, ["Slow Burn", "Enemies to Lovers"]);
+  const backup = { version: 1, entries: [entry], customTropes: ["My trope", " my TROPE "] };
+  assert.deepEqual(parseBackup(backup).entries[0].tropes, ["Slow Burn", "Enemies to Lovers"]);
+  assert.deepEqual(parseBackup(backup).customTropes, ["My trope"]);
+  assert.equal(readingRecord({ ...reading, tropes: "Slow Burn" }), null);
+  assert.equal(readingRecord({ ...reading, tropes: Array.from({ length: 101 }, (_, index) => `Trope ${index}`) }), null);
+  assert.throws(() => parseBackup({ version: 1, entries: [], customTropes: [""] }));
+  assert.throws(() => parseBackup({ version: 1, entries: [], customTropes: Array.from({ length: 51 }, (_, index) => `Custom ${index}`) }));
 });
 
 test("writing status is optional and survives backups", () => {

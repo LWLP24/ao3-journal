@@ -6,6 +6,15 @@ const fullMonths=["Januar","Februar","März","April","Mai","Juni","Juli","August
 const statusNames={finished:"Beendet",partial:"Weitergelesen",paused:"Pausiert",reread:"Re-Read",dnf:"Abgebrochen"};
 const statusColors={finished:"finished",partial:"active",paused:"paused",reread:"finished",dnf:"stopped"};
 const formatNames={read:"Gelesen",podfic:"Podfic"};
+const DEFAULT_TROPES=[
+ "Slow Burn","Enemies to Lovers","Friends to Lovers","Mutual Pining","Hurt/Comfort","Angst","Fluff","Grumpy x Sunshine","Found Family","Fake Dating","Only One Bed","Soulmates","Fix-It","Canon Divergence","Alternate Universe","Established Relationship","Second Chance Romance","Forbidden Love","Opposites Attract","Idiots in Love","Unrequited Love","Secret Relationship","Marriage of Convenience","Arranged Marriage","Forced Proximity","Roommates","Rivals to Lovers","Strangers to Lovers","Love Triangle","Childhood Friends","Protective Character","Jealousy","Oblivious Characters","Secret Identity","Identity Reveal","Miscommunication","Comfort after Trauma","Happy Ending","Angst with a Happy Ending","Whump","Sickfic","Crack","Domestic Fluff","Slice of Life","Time Travel","Time Loop","Coffee Shop AU","College AU","Professor/Student","Modern AU","Historical AU","Fantasy AU","Crossover","Canon Compliant","Missing Scene","Post-Canon","Pre-Canon","Character Study","Road Trip","Fake Marriage","Case Fic","Kid Fic","POV Outsider","Enemies to Friends to Lovers","Friends to Enemies to Lovers","Love at First Sight","Reunion","Amnesia","Badass Characters","Action/Adventure"
+];
+const cleanTropeList=value=>{
+ if(!Array.isArray(value)||value.length>100)return null;
+ const result=[],seen=new Set();
+ for(const item of value){if(typeof item!=="string"||!item.trim()||item.trim().length>80)return null;const name=item.trim(),key=name.toLocaleLowerCase("de-DE");if(!seen.has(key)){result.push(name);seen.add(key)}}
+ return result;
+};
 const fmt=n=>Number(n).toLocaleString("de-DE");
 const decimal=n=>Number(n).toLocaleString("de-DE",{maximumFractionDigits:1});
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -17,15 +26,35 @@ const cleanRecord=r=>{
  if(!r||typeof r!=="object"||!validDate(r.date)||!Number.isSafeInteger(r.words)||r.words<1||r.words>1000000000||!Object.hasOwn(statusNames,r.status))return null;
  if(r.endDate!=null&&r.endDate!==""&&(!validDate(r.endDate)||r.endDate<r.date))return null;
  if(r.format!=null&&r.format!==""&&!Object.hasOwn(formatNames,r.format))return null;
- return {id:clean(r.id,150)||uid(),date:r.date,words:r.words,status:r.status,...(r.endDate?{endDate:r.endDate}:{}),...(r.format?{format:r.format}:{}),title:clean(r.title,300),fandom:clean(r.fandom,160),ship:clean(r.ship,160),author:clean(r.author,160),url:safeUrl(r.url),rating:[1,2,3,4,5].includes(Number(r.rating))?Number(r.rating):null,notes:clean(r.notes,3000)};
+ const tropes=cleanTropeList(r.tropes??[]);if(!tropes)return null;
+ return {id:clean(r.id,150)||uid(),date:r.date,words:r.words,status:r.status,...(r.endDate?{endDate:r.endDate}:{}),...(r.format?{format:r.format}:{}),title:clean(r.title,300),fandom:clean(r.fandom,160),ship:clean(r.ship,160),author:clean(r.author,160),url:safeUrl(r.url),rating:[1,2,3,4,5].includes(Number(r.rating))?Number(r.rating):null,notes:clean(r.notes,3000),tropes};
 };
 const uid=()=>globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+Math.random().toString(36).slice(2);
-let state={entries:window.initialJournal.reading.entries,goals:window.initialJournal.reading.goals,theme:window.initialJournal.reading.theme};
+let state={entries:window.initialJournal.reading.entries,goals:window.initialJournal.reading.goals,theme:window.initialJournal.reading.theme,customTropes:window.initialJournal.reading.customTropes||[]};
 let readingRevision=window.initialJournal.reading.revision, readingQueue=Promise.resolve(true), readingBlocked=false;
 let selectedYear=new Date().getFullYear(),view="overview",editing=null,toastTimer,storageHealthy=true;
 let quickDraft=null;
-let ao3FormVersion=0;
-const ao3Help="Füllt nur leere Felder. Die AO3-Wortzahl gilt für das gesamte Werk – bitte die tatsächlich gelesenen Wörter prüfen.";
+let selectedTropes=[],draftCustomTropes=[...state.customTropes],showAllTropeOptions=true;
+let selectedLibraryTropes=[];
+function renderTropePicker(){
+ const query=$("trope-search").value.trim().toLocaleLowerCase("de-DE");
+ const options=[...DEFAULT_TROPES,...draftCustomTropes].filter((name,index,list)=>list.findIndex(x=>x.toLocaleLowerCase("de-DE")===name.toLocaleLowerCase("de-DE"))===index).filter(name=>name.toLocaleLowerCase("de-DE").includes(query));
+ const visible=query||showAllTropeOptions?options:options.slice(0,24);
+ $("trope-options").innerHTML=visible.map(name=>'<button type="button" class="trope-chip" data-trope="'+esc(name)+'" aria-pressed="'+selectedTropes.includes(name)+'">'+esc(name)+'</button>').join("")||'<p class="hint">Keine passenden Tropes gefunden.</p>';
+ $("trope-more").classList.toggle("hidden",!!query||options.length<=24);
+ $("trope-more").textContent=showAllTropeOptions?"Weniger anzeigen":"Mehr anzeigen";
+}
+function renderLibraryTropeOptions(){
+ const query=$("library-trope-search").value.trim().toLocaleLowerCase("de-DE"),counts=new Map();
+ for(const name of [...DEFAULT_TROPES,...state.customTropes,...state.entries.flatMap(r=>r.tropes||[])]){
+  const key=name.toLocaleLowerCase("de-DE"),item=counts.get(key)||{name,count:0};
+  item.count=state.entries.filter(r=>(r.tropes||[]).some(t=>t.toLocaleLowerCase("de-DE")===key)).length;
+  counts.set(key,item);
+ }
+ const options=[...counts.values()].filter(item=>item.name.toLocaleLowerCase("de-DE").includes(query));
+ $("library-trope-options").innerHTML=options.map(item=>'<label class="trope-filter-option"><input type="checkbox" value="'+esc(item.name)+'"'+(selectedLibraryTropes.includes(item.name)?" checked":"")+'><span>'+esc(item.name)+'</span><small>'+fmt(item.count)+'</small></label>').join("")||'<p class="hint">Keine Tropes gefunden.</p>';
+ $("library-trope-filter-label").textContent=selectedLibraryTropes.length?(selectedLibraryTropes.length===1?"1 Trope gewählt":selectedLibraryTropes.length+" Tropes gewählt"):"Alle Tropes";
+}
 function saveState(){
  const snapshot=structuredClone(state);
  readingQueue=readingQueue.then(async()=>{
@@ -59,7 +88,7 @@ function showView(name,scroll=true,discard=false){
   if(!discard&&!confirm("Eintrag verlassen? Nicht gespeicherte Änderungen gehen verloren."))return false;
   if(view==="reading-editor"){
    $("quick-entry-slot").append($("entry-panel"));resetForm();
-   if(quickDraft){for(const [key,value] of Object.entries(quickDraft.fields)){const field=$("entry-form").elements.namedItem(key);if(field)field.value=value}$("more").open=quickDraft.more;quickDraft=null}
+   if(quickDraft){for(const [key,value] of Object.entries(quickDraft.fields)){const field=$("entry-form").elements.namedItem(key);if(field)field.value=value}$("more").open=quickDraft.more;selectedTropes=quickDraft.tropes||[];draftCustomTropes=quickDraft.customTropes||[...state.customTropes];renderTropePicker();quickDraft=null}
   }else restoreWritingDraft();
  }
  view=name;document.querySelectorAll(".view").forEach(s=>s.classList.toggle("hidden",s.id!==name));
@@ -67,7 +96,7 @@ function showView(name,scroll=true,discard=false){
  const headings={overview:["Ein Jahr voller Geschichten.","Jede gelesene Seite zählt – auch um drei Uhr morgens."],library:["Deine Geschichten.","Alle Einträge, Re-Reads und Leseerlebnisse an einem Ort."],"reading-editor":["Dein Leseeintrag.","Alle Angaben zu deiner Geschichte an einem Ort."],writing:["Deine eigenen Geschichten.","Halte fest, wie viele neue Wörter du geschrieben hast."],"writing-editor":["Dein Schreibeintrag.","Alle Angaben zu deiner Schreibsession an einem Ort."],wrapped:["Dein Reading & Writing Wrapped.","Dein Jahr als Leserin und Autorin."]};
  $("page-title").textContent=headings[name][0];$("page-subtitle").textContent=headings[name][1];if(scroll)window.scrollTo({top:0,behavior:"smooth"});render();return true;
 }
-function recordMarkup(r,actions=false){const title=r.title||"Ohne Titel",meta=[dateRange(r),statusNames[r.status],formatNames[r.format],r.fandom,r.ship,r.author?("von "+r.author):"",r.rating?"★ "+r.rating+"/5":""].filter(Boolean).join(" · ");return '<article class="record"><div class="record-main"><div class="record-title"><span class="status-dot status-'+statusColors[r.status]+'" aria-hidden="true"></span><span>'+esc(title)+'</span></div><div class="record-meta">'+esc(meta)+'</div>'+(actions&&r.notes?'<p class="record-notes">'+esc(r.notes)+'</p>':"")+(actions&&r.url?'<a href="'+esc(r.url)+'" target="_blank" rel="noopener noreferrer">Fanfiction öffnen</a>':"")+'</div><div class="record-count">'+fmt(r.words)+'<div class="record-meta">Wörter</div></div>'+(actions?'<div class="record-actions"><button class="mini" data-edit="'+esc(r.id)+'">Bearbeiten</button><button class="mini del" data-delete="'+esc(r.id)+'">Löschen</button></div>':"")+'</article>'}
+function recordMarkup(r,actions=false){const title=r.title||"Ohne Titel",meta=[dateRange(r),statusNames[r.status],formatNames[r.format],r.fandom,r.ship,r.author?("von "+r.author):"",r.rating?"★ "+r.rating+"/5":""].filter(Boolean).join(" · "),tropes=(r.tropes||[]).map(name=>'<span class="trope-badge">'+esc(name)+'</span>').join("");return '<article class="record"><div class="record-main"><div class="record-title"><span class="status-dot status-'+statusColors[r.status]+'" aria-hidden="true"></span><span>'+esc(title)+'</span></div><div class="record-meta">'+esc(meta)+'</div>'+(tropes?'<div class="record-tropes" aria-label="Tropes">'+tropes+'</div>':"")+(actions&&r.notes?'<p class="record-notes">'+esc(r.notes)+'</p>':"")+(actions&&r.url?'<a href="'+esc(r.url)+'" target="_blank" rel="noopener noreferrer">Fanfiction öffnen</a>':"")+'</div><div class="record-count">'+fmt(r.words)+'<div class="record-meta">Wörter</div></div>'+(actions?'<div class="record-actions"><button class="mini" data-edit="'+esc(r.id)+'">Bearbeiten</button><button class="mini del" data-delete="'+esc(r.id)+'">Löschen</button></div>':"")+'</article>'}
 function newest(list){return [...list].sort((a,b)=>b.date.localeCompare(a.date)||state.entries.indexOf(b)-state.entries.indexOf(a))}
 function ranking(list,key,id){let counts=new Map();list.forEach(r=>{let name=r[key].trim();if(!name)return;let k=name.toLocaleLowerCase("de-DE");const a=counts.get(k)||{name,words:0};a.words+=r.words;counts.set(k,a)});let items=[...counts.values()].sort((a,b)=>b.words-a.words).slice(0,6);const total=items.reduce((s,r)=>s+r.words,0);$(id).innerHTML=items.length?items.map(r=>'<div><div class="rankrow"><span>'+esc(r.name)+'</span><strong>'+fmt(r.words)+' Wörter</strong></div><div class="ranktrack"><div class="rankbar" style="width:'+Math.round(100*r.words/items[0].words)+'%"></div></div></div>').join(""):empty("Noch keine Angaben","Trage Fandom oder Ship bei deinen Einträgen ein.");return {items,total}}
 function detail(label,value){return '<div class="detail-line"><span>'+esc(label)+'</span><strong>'+esc(value)+'</strong></div>'}
@@ -79,7 +108,7 @@ function render(){
  $("chart").innerHTML=m.months.map((n,i)=>'<div class="month" title="'+fullMonths[i]+': '+fmt(n)+' Wörter"><div class="track"><div class="bar '+(!n?"empty":"")+'" style="height:'+Math.max(n/max*100,n?3:0)+'%" aria-label="'+fullMonths[i]+': '+fmt(n)+' Wörter"></div></div><span>'+names[i]+'</span></div>').join("");
  $("best-month").textContent=m.words?"Stärkster Monat: "+fullMonths[m.topMonth]+" · "+fmt(m.months[m.topMonth]):"Noch keine Lesemonate erfasst."; $("daily-avg").textContent=m.days?fmt(Math.round(m.words/m.days))+" Ø Wörter / Lesetag":"";
  $("recent").innerHTML=list.length?newest(list).slice(0,4).map(r=>recordMarkup(r)).join(""):empty("Dein Lesetagebuch wartet.","Füge deinen ersten Eintrag hinzu.");
- const query=$("search").value.trim().toLocaleLowerCase("de-DE"),filter=$("filter").value;let shown=newest(list).filter(r=>(!filter||r.status===filter)&&(!query||[r.title,r.fandom,r.ship,r.author,r.notes].join(" ").toLocaleLowerCase("de-DE").includes(query)));
+  const query=$("search").value.trim().toLocaleLowerCase("de-DE"),filter=$("filter").value;let shown=newest(list).filter(r=>(!filter||r.status===filter)&&(!query||[r.title,r.fandom,r.ship,r.author,r.notes,...(r.tropes||[])].join(" ").toLocaleLowerCase("de-DE").includes(query))&&(!selectedLibraryTropes.length||selectedLibraryTropes.some(t=>(r.tropes||[]).some(value=>value.toLocaleLowerCase("de-DE")===t.toLocaleLowerCase("de-DE")))));
  if($("sort").value==="longest")shown.sort((a,b)=>b.words-a.words);if($("sort").value==="rating")shown.sort((a,b)=>(b.rating||0)-(a.rating||0));
  $("library-count").textContent=fmt(shown.length)+" von "+fmt(list.length)+" Einträgen";$("all-records").innerHTML=shown.length?shown.map(r=>recordMarkup(r,true)).join(""):empty(list.length?"Keine passenden Einträge":"Noch keine Geschichten erfasst",list.length?"Versuche einen anderen Suchbegriff oder Filter.":"Mit + Eintrag kannst du loslegen.");
  $("wrap-title").textContent="Dein "+selectedYear+" in Worten.";$("wrap-words").textContent=fmt(m.words);$("wrap-books").textContent=decimal(m.words/80000)+" Buchäquivalente à 80.000 Wörter";
@@ -88,28 +117,19 @@ function render(){
  $("wrap-details").innerHTML=detail("Beendete Fics (inkl. Re-Reads)",fmt(m.finished))+detail("Re-Reads beendet",fmt(m.rereads))+detail("Leseeinträge",fmt(m.entries))+detail("Lesetage",fmt(m.days))+detail("Ø Wörter pro Lesetag",m.days?fmt(Math.round(m.words/m.days)):"–")+detail("Leseziel erreicht",fmt(pct)+" %");
  if(typeof renderWriting==="function")renderWriting();
 }
-function resetForm(){ao3FormVersion++;editing=null;$("entry-form").reset();$("ao3-import-status").textContent=ao3Help;$("date").value=defaultDate();$("form-title").textContent="Lesen festhalten";$("edit-context").textContent="";$("edit-context").classList.add("hidden");$("save").textContent="Eintrag speichern";$("cancel-edit").classList.add("hidden");$("more").open=false}
-function goEntry(record=null){quickDraft={fields:Object.fromEntries(new FormData($("entry-form"))),more:$("more").open};resetForm();$("reading-editor-slot").append($("entry-panel"));editing=record?.id||null;if(record){for(const [field,key] of Object.entries({"word-input":"words","fic-title":"title","date":"date","end-date":"endDate","format":"format","status":"status","fandom":"fandom","ship":"ship","author":"author","url":"url","rating":"rating","notes":"notes"}))$(field).value=record[key]??"";$("more").open=!!(record.fandom||record.ship||record.author||record.url||record.rating||record.notes);$("form-title").textContent="Eintrag bearbeiten";$("edit-context").textContent="Du bearbeitest: "+(record.title||"Ohne Titel");$("edit-context").classList.remove("hidden");$("save").textContent="Änderungen speichern"}else $("form-title").textContent="Neuer Leseeintrag";$("cancel-edit").textContent=record?"Bearbeiten abbrechen":"Abbrechen";$("cancel-edit").classList.remove("hidden");showView("reading-editor");$("word-input").focus({preventScroll:true})}
+function resetForm(){editing=null;$("entry-form").reset();$("date").value=defaultDate();$("form-title").textContent="Lesen festhalten";$("edit-context").textContent="";$("edit-context").classList.add("hidden");$("save").textContent="Eintrag speichern";$("cancel-edit").classList.add("hidden");$("more").open=false;selectedTropes=[];draftCustomTropes=[...state.customTropes];renderTropePicker()}
+function goEntry(record=null){quickDraft={fields:Object.fromEntries(new FormData($("entry-form"))),more:$("more").open,tropes:[...selectedTropes],customTropes:[...draftCustomTropes]};resetForm();$("reading-editor-slot").append($("entry-panel"));editing=record?.id||null;if(record){for(const [field,key] of Object.entries({"word-input":"words","fic-title":"title","date":"date","end-date":"endDate","format":"format","status":"status","fandom":"fandom","ship":"ship","author":"author","url":"url","rating":"rating","notes":"notes"}))$(field).value=record[key]??"";$("more").open=!!(record.fandom||record.ship||record.author||record.url||record.rating||record.notes);selectedTropes=[...(record.tropes||[])];$("form-title").textContent="Eintrag bearbeiten";$("edit-context").textContent="Du bearbeitest: "+(record.title||"Ohne Titel");$("edit-context").classList.remove("hidden");$("save").textContent="Änderungen speichern"}else $("form-title").textContent="Neuer Leseeintrag";renderTropePicker();$("cancel-edit").textContent=record?"Bearbeiten abbrechen":"Abbrechen";$("cancel-edit").classList.remove("hidden");showView("reading-editor");$("word-input").focus({preventScroll:true})}
 function edit(id){const r=state.entries.find(x=>x.id===id);if(r)goEntry(r)}
-$("ao3-import").addEventListener("click",async()=>{
- const link=$("url").value.trim(),version=ao3FormVersion;
- if(!link){$("ao3-import-status").textContent="Bitte zuerst einen AO3-Werk-Link eingeben.";return}
- $("ao3-import").disabled=true;$("ao3-import-status").textContent="AO3-Daten werden abgerufen …";
- try{
-  const response=await fetch("/api/ao3/metadata",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({url:link})});
-  const data=await response.json();
-  if(version!==ao3FormVersion||$("url").value.trim()!==link)return;
-  if(!response.ok)throw Error(data.error||"AO3-Daten konnten nicht geladen werden.");
-  let filled=0;
-  for(const [id,key] of [["fic-title","title"],["author","author"],["fandom","fandom"],["ship","ship"],["word-input","words"]]){
-   if(!$(id).value&&data[key]){$(id).value=data[key];filled++}
-  }
-  if((data.author&&$("author").value===data.author)||(data.fandom&&$("fandom").value===data.fandom)||(data.ship&&$("ship").value===data.ship))$("more").open=true;
-  $("ao3-import-status").textContent=(filled?"Leere Felder ausgefüllt.":"Keine leeren Felder mit verfügbaren Daten gefunden.")+" Erstes Fandom und erste Beziehung; die Wortzahl gilt für das gesamte Werk.";
- }catch(error){if(version===ao3FormVersion&&$("url").value.trim()===link)$("ao3-import-status").textContent=error.message||"AO3-Daten konnten nicht geladen werden."}
- finally{$("ao3-import").disabled=false}
-});
-$("entry-form").addEventListener("submit",async e=>{e.preventDefault();const f=Object.fromEntries(new FormData(e.target));f.words=Number(f.words);if(f.url&&!safeUrl(f.url)){toast("Bitte einen gültigen http(s)-Link eingeben.");return}if(f.endDate&&f.endDate<f.date){toast("Das Enddatum darf nicht vor dem Beginn liegen.");return}let record=cleanRecord({...f,id:editing||uid()});if(!record){toast("Bitte gültige Daten und eine positive ganze Wortanzahl eingeben.");return}if(editing)state.entries=state.entries.map(r=>r.id===editing?record:r);else state.entries.push(record);const ok=await saveState();selectedYear=Number(record.date.slice(0,4));addYears();if(ok){if(view==="reading-editor")showView("library",true,true);else resetForm();render();toast("Gespeichert! ✦ "+fmt(record.words)+" Wörter")}else render()});
+function addCustomTrope(){const value=$("custom-trope-input").value.trim();if(!value){toast("Gib zuerst einen Trope ein.");$("custom-trope-input").focus();return}if(value.length>80){toast("Ein Trope darf höchstens 80 Zeichen lang sein.");return}const all=[...DEFAULT_TROPES,...draftCustomTropes],existing=all.find(name=>name.toLocaleLowerCase("de-DE")===value.toLocaleLowerCase("de-DE"));if(existing){if(!selectedTropes.includes(existing))selectedTropes.push(existing);$("custom-trope-input").value="";renderTropePicker();return}if(draftCustomTropes.length>=50){toast("Du kannst bis zu 50 eigene Tropes speichern.");return}draftCustomTropes.push(value);selectedTropes.push(value);$("custom-trope-input").value="";renderTropePicker()}
+$("trope-search").addEventListener("input",renderTropePicker);
+$("trope-options").addEventListener("click",e=>{const button=e.target.closest("[data-trope]");if(!button)return;const name=button.dataset.trope;selectedTropes=selectedTropes.includes(name)?selectedTropes.filter(item=>item!==name):[...selectedTropes,name];renderTropePicker()});
+$("trope-more").addEventListener("click",()=>{showAllTropeOptions=!showAllTropeOptions;renderTropePicker()});
+$("custom-trope-add").addEventListener("click",addCustomTrope);
+$("custom-trope-input").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();addCustomTrope()}});
+$("entry-form").addEventListener("submit",async e=>{e.preventDefault();const f=Object.fromEntries(new FormData(e.target));f.words=Number(f.words);f.tropes=[...selectedTropes];if(f.url&&!safeUrl(f.url)){toast("Bitte einen gültigen http(s)-Link eingeben.");return}if(f.endDate&&f.endDate<f.date){toast("Das Enddatum darf nicht vor dem Beginn liegen.");return}let record=cleanRecord({...f,id:editing||uid()});if(!record){toast("Bitte gültige Daten und eine positive ganze Wortanzahl eingeben.");return}state.customTropes=[...draftCustomTropes];if(editing)state.entries=state.entries.map(r=>r.id===editing?record:r);else state.entries.push(record);const ok=await saveState();selectedYear=Number(record.date.slice(0,4));addYears();renderLibraryTropeOptions();if(ok){if(view==="reading-editor")showView("library",true,true);else resetForm();render();toast("Gespeichert! ✦ "+fmt(record.words)+" Wörter")}else render()});
+ $("library-trope-search").addEventListener("input",renderLibraryTropeOptions);
+$("library-trope-options").addEventListener("change",e=>{const input=e.target.closest('input[type="checkbox"]');if(!input)return;selectedLibraryTropes=[...$("library-trope-options").querySelectorAll('input[type="checkbox"]:checked')].map(option=>option.value);$("library-trope-filter-label").textContent=selectedLibraryTropes.length?(selectedLibraryTropes.length===1?"1 Trope gewählt":selectedLibraryTropes.length+" Tropes gewählt"):"Alle Tropes";render()});
+$("library-trope-clear").addEventListener("click",()=>{selectedLibraryTropes=[];$("library-trope-search").value="";renderLibraryTropeOptions();render()});
 $("cancel-edit").addEventListener("click",()=>showView("library"));
 $("editor-back").addEventListener("click",()=>showView("library"));
 $("year").addEventListener("change",e=>{selectedYear=Number(e.target.value);if(!editing)$("date").value=defaultDate();render()});
@@ -127,7 +147,7 @@ $("goal-form").addEventListener("submit",async e=>{e.preventDefault();const n=Nu
 function download(content,name,type){const blob=new Blob([content],{type});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000)}
 $("json-export").addEventListener("click",()=>download(JSON.stringify({version:1,exportedAt:new Date().toISOString(),...state,writing:typeof writingBackup==="function"?writingBackup():undefined},null,2),"Juu-journal-backup-"+today()+".json","application/json"));
 const csvCell=v=>{let s=String(v??"");if(/^[=+\-@\t\r]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"'};
-$("csv-export").addEventListener("click",()=>{const cols=["Datum","Enddatum","Titel","Autor","Wörter","Status","Format","Fandom","Ship","Bewertung","Link","Notiz"];const rows=newest(annual()).map(r=>[r.date,r.endDate,r.title,r.author,r.words,statusNames[r.status],formatNames[r.format],r.fandom,r.ship,r.rating,r.url,r.notes]);download("\ufeff"+[cols,...rows].map(row=>row.map(csvCell).join(";")).join("\r\n"),"Juu-Leseliste-"+selectedYear+".csv","text/csv;charset=utf-8")});
+$("csv-export").addEventListener("click",()=>{const cols=["Datum","Enddatum","Titel","Autor","Wörter","Status","Format","Fandom","Ship","Tropes","Bewertung","Link","Notiz"];const rows=newest(annual()).map(r=>[r.date,r.endDate,r.title,r.author,r.words,statusNames[r.status],formatNames[r.format],r.fandom,r.ship,(r.tropes||[]).join(", "),r.rating,r.url,r.notes]);download("\ufeff"+[cols,...rows].map(row=>row.map(csvCell).join(";")).join("\r\n"),"Juu-Leseliste-"+selectedYear+".csv","text/csv;charset=utf-8")});
 $("import-button").addEventListener("click",()=>$("import-file").click());
 $("import-file").addEventListener("change",async e=>{const file=e.target.files[0];if(!file)return;try{
  if(file.size>30000000)throw Error("Datei zu groß");const x=JSON.parse(await file.text());
@@ -141,4 +161,4 @@ $("import-file").addEventListener("change",async e=>{const file=e.target.files[0
  alert(result.reading+" Lese- und "+result.writing+" Schreibeinträge importiert.");location.reload();
  }catch(error){alert(error.message||"Backup konnte nicht gelesen werden.")}finally{e.target.value=""}});
 $("copy-wrap").addEventListener("click",async()=>{const m=metrics(annual());const summary="Juu’s Reading & Writing Wrapped "+selectedYear+"\n"+fmt(m.words)+" Wörter gelesen\n"+fmt(m.finished)+" Fics beendet (inkl. Re-Reads)\n"+decimal(m.words/80000)+" Buchäquivalente (à 80.000 Wörter)\n"+fmt(m.days)+" Lesetage"+(typeof writingSummary==="function"?writingSummary():"");try{await navigator.clipboard.writeText(summary);toast("Jahresrückblick kopiert!")}catch{prompt("Jahresrückblick zum Kopieren:",summary)}});
-applyTheme();addYears();resetForm();render();if(!storageHealthy)toast("Lokaler Speicher konnte nicht gelesen werden. Bitte prüfe die Browser-Einstellungen.");
+applyTheme();addYears();resetForm();renderLibraryTropeOptions();render();if(!storageHealthy)toast("Lokaler Speicher konnte nicht gelesen werden. Bitte prüfe die Browser-Einstellungen.");

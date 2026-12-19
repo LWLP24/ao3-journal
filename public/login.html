@@ -3,11 +3,12 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="app-version" content="__APP_VERSION__">
   <title>Anmelden – Reading Journal</title>
-  <link rel="stylesheet" href="/style.css">
-  <script defer src="/login.js"></script>
+  <link rel="stylesheet" href="/style.css?v=__APP_VERSION__">
+  <script defer src="/login.js?v=__APP_VERSION__"></script>
 </head>
-<body>
+<body class="versioned-page">
 <main class="login-page">
   <section class="panel login-panel">
     <p class="eyebrow">JUU’S LITTLE LIBRARY</p>
@@ -29,5 +30,6 @@
     <p><a href="/register.html">Lokales Konto registrieren</a></p>
   </section>
 </main>
+<footer class="app-version-footer">Version v__APP_VERSION__</footer>
 </body>
 </html>

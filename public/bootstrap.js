@@ -1,9 +1,10 @@
 "use strict";
+const assetVersion = document.querySelector('meta[name="app-version"]')?.content || "dev";
 
 async function loadScript(source) {
   await new Promise((resolve, reject) => {
     const script = document.createElement("script");
-    script.src = source;
+    script.src = `${source}?v=${encodeURIComponent(assetVersion)}`;
     script.onload = resolve;
     script.onerror = reject;
     document.head.appendChild(script);

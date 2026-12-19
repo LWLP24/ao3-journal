@@ -11,6 +11,7 @@ import { Ao3Error, fetchAo3Metadata } from "./ao3.js";
 
 const baseUrl = (process.env.PUBLIC_URL || "http://localhost:3000").replace(/\/$/, "");
 const publicUrl = new URL(baseUrl);
+const appVersion = JSON.parse(await readFile(new URL("../package.json", import.meta.url), "utf8")).version;
 if (publicUrl.origin !== baseUrl || !["http:", "https:"].includes(publicUrl.protocol)) throw new Error("PUBLIC_URL must be an origin without path");
 if (publicUrl.protocol !== "https:" && !["localhost", "127.0.0.1", "::1", "[::1]"].includes(publicUrl.hostname)) throw new Error("PUBLIC_URL requires HTTPS outside localhost");
 if (!process.env.DATABASE_URL) throw new Error("DATABASE_URL fehlt");
@@ -250,7 +251,11 @@ const staticFiles = {
   "/assets/microsoft.svg": ["assets/microsoft.svg", "image/svg+xml"]
 };
 for (const [route, [file, type]] of Object.entries(staticFiles)) {
-  app.get(route, async (_, reply) => reply.type(type).header("Cache-Control", "no-cache").send(await readFile(new URL(`../public/${file}`, import.meta.url))));
+  app.get(route, async (_, reply) => {
+    let content = await readFile(new URL(`../public/${file}`, import.meta.url));
+    if (type.startsWith("text/html")) content = content.toString().replaceAll("__APP_VERSION__", appVersion);
+    return reply.type(type).header("Cache-Control", "no-cache, must-revalidate").send(content);
+  });
 }
 
 app.addHook("onClose", async () => pool.end());

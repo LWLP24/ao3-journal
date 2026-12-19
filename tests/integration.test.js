@@ -36,6 +36,24 @@ test("PostgreSQL: authentication, isolation, import and conflict detection", { s
     }
     assert.ok(ready, "server did not start");
     const request = (path, options = {}) => fetch(base + path, { redirect: "manual", ...options, headers: { origin: base, ...options.headers } });
+    const home = await request("/");
+    const homeHtml = await home.text();
+    assert.equal(home.status, 200);
+    assert.match(home.headers.get("cache-control"), /no-cache, must-revalidate/);
+    assert.match(homeHtml, /style\.css\?v=0\.3\.1/);
+    assert.match(homeHtml, /bootstrap\.js\?v=0\.3\.1/);
+    assert.match(homeHtml, /Version v0\.3\.1/);
+    for (const path of ["/login.html", "/register.html", "/social-register.html", "/confirm.html", "/admin.html"]) {
+      const page = await request(path);
+      const html = await page.text();
+      assert.equal(page.status, 200);
+      assert.match(html, /Version v0\.3\.1/);
+      assert.doesNotMatch(html, /__APP_VERSION__/);
+    }
+    const loginHtml = await (await request("/login.html")).text();
+    assert.match(loginHtml, /login\.js\?v=0\.3\.1/);
+    const bootstrap = await (await request("/bootstrap.js?v=0.3.1")).text();
+    assert.match(bootstrap, /script\.src = `\$\{source\}\?v=\$\{encodeURIComponent\(assetVersion\)\}`/);
     assert.deepEqual((await (await request("/api/auth/providers")).json()).providers, ["google"]);
     for (const name of ["google", "facebook", "microsoft"]) {
       const icon = await request(`/assets/${name}.svg`);

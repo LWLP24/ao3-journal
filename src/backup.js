@@ -2,6 +2,7 @@
 import { randomUUID } from "node:crypto";
 
 const statuses = new Set(["finished", "partial", "reread", "dnf"]);
+const formats = new Set(["read", "podfic"]);
 const clean = (value, max) => String(value ?? "").trim().slice(0, max);
 const validWords = n => Number.isSafeInteger(n) && n >= 1 && n <= 1000000000;
 const validDate = value => {
@@ -20,8 +21,11 @@ const safeUrl = value => {
 
 export function readingRecord(r) {
   if (!r || typeof r !== "object" || !validDate(r.date) || !validWords(r.words) || !statuses.has(r.status)) return null;
+  if (r.endDate != null && r.endDate !== "" && (!validDate(r.endDate) || r.endDate < r.date)) return null;
+  if (r.format != null && r.format !== "" && !formats.has(r.format)) return null;
   return {
     id: clean(r.id, 150) || randomUUID(), date: r.date, words: r.words, status: r.status,
+    ...(r.endDate ? { endDate: r.endDate } : {}), ...(r.format ? { format: r.format } : {}),
     title: clean(r.title, 300), fandom: clean(r.fandom, 160), ship: clean(r.ship, 160),
     author: clean(r.author, 160), url: safeUrl(r.url),
     rating: [1, 2, 3, 4, 5].includes(Number(r.rating)) ? Number(r.rating) : null,
@@ -31,8 +35,10 @@ export function readingRecord(r) {
 
 export function writingRecord(r) {
   if (!r || typeof r !== "object" || !validDate(r.date) || !validWords(r.words)) return null;
+  if (r.endDate != null && r.endDate !== "" && (!validDate(r.endDate) || r.endDate < r.date)) return null;
   return {
     id: clean(r.id, 150) || randomUUID(), date: r.date, words: r.words,
+    ...(r.endDate ? { endDate: r.endDate } : {}),
     project: clean(r.project, 300), fandom: clean(r.fandom, 160),
     chapter: clean(r.chapter, 160), notes: clean(r.notes, 3000)
   };

@@ -35,9 +35,11 @@
       <form id="entry-form">
         <label for="word-input">Gelesene Wörter *</label><input id="word-input" name="words" type="number" step="1" min="1" max="1000000000" inputmode="numeric" placeholder="z. B. 25000" required>
         <label for="fic-title">Titel</label><input id="fic-title" name="title" placeholder="Name der Fanfiction" maxlength="300">
-        <label for="date">Lesedatum</label><input type="date" id="date" name="date" required>
+        <label for="date">Lesedatum / Beginn</label><input type="date" id="date" name="date" required>
+        <label for="end-date">Enddatum (optional)</label><input type="date" id="end-date" name="endDate">
         <label for="status">Lesestatus</label><select id="status" name="status"><option value="finished">Fic beendet</option><option value="partial">Weitergelesen / angefangen</option><option value="reread">Re-Read beendet</option><option value="dnf">Abgebrochen</option></select>
-        <p class="hint">Bei mehreren Lesetagen nur die jeweils neu gelesenen Wörter eintragen.</p>
+        <label for="format">Format</label><select id="format" name="format"><option value="">Keine Angabe</option><option value="read">Gelesen</option><option value="podfic">Podfic</option></select>
+        <p class="hint">Wörter und Lesetag werden dem Beginn zugeordnet; bei einzelnen Lesetagen nur die jeweils neu gelesenen Wörter eintragen.</p>
         <details id="more"><summary>Fandom, Ship, Bewertung &amp; Link</summary>
           <label for="fandom">Fandom</label><input id="fandom" name="fandom" list="fandoms" placeholder="z. B. Star Trek" maxlength="160"><datalist id="fandoms"><option>Star Trek</option><option>Marvel</option><option>Harry Potter</option><option>DC</option><option>Criminal Minds</option><option>Glee</option></datalist>
           <label for="ship">Ship</label><input id="ship" name="ship" list="ships" placeholder="z. B. Kirk/Spock" maxlength="160"><datalist id="ships"><option>Spirk</option><option>Prongsfoot</option></datalist>
@@ -73,7 +75,9 @@
       <form id="writing-form">
         <label for="written-input">Neu geschriebene Wörter *</label><input id="written-input" name="words" type="number" step="1" min="1" max="1000000000" inputmode="numeric" placeholder="z. B. 1500" required>
         <label for="writing-project">Titel / Projekt</label><input id="writing-project" name="project" list="writing-project-options" placeholder="Name deiner Geschichte" maxlength="300"><datalist id="writing-project-options"></datalist>
-        <label for="writing-date">Schreibdatum</label><input type="date" id="writing-date" name="date" required>
+        <label for="writing-date">Schreibdatum / Beginn</label><input type="date" id="writing-date" name="date" required>
+        <label for="writing-end-date">Enddatum (optional)</label><input type="date" id="writing-end-date" name="endDate">
+        <p class="hint">Wörter und Schreibtag werden dem Beginn zugeordnet.</p>
         <details id="writing-more"><summary>Fandom, Kapitel &amp; Notiz</summary>
           <label for="writing-fandom">Fandom</label><input id="writing-fandom" name="fandom" list="fandoms" placeholder="z. B. Star Trek" maxlength="160">
           <label for="writing-chapter">Kapitel / Szene</label><input id="writing-chapter" name="chapter" placeholder="z. B. Kapitel 3" maxlength="160">

@@ -7,8 +7,18 @@ const writing = { id: "same-id", date: "2026-03-21", words: 50, project: "", fan
 
 test("v1 export keeps original field shape and roundtrips", () => {
   const backup = exportBackup({ entries: [reading], goals: { 2026: 1000 }, theme: "light", customTropes: ["Time Loop"] }, { entries: [writing], goals: { 2026: 100 } }, new Date("2026-01-01T00:00:00Z"));
-  assert.deepEqual(Object.keys(backup), ["version", "exportedAt", "entries", "goals", "theme", "customTropes", "writing"]);
-  assert.deepEqual(parseBackup(backup), { entries: [reading], goals: { 2026: 1000 }, writing: { entries: [writing], goals: { 2026: 100 } }, customTropes: ["Time Loop"] });
+  assert.deepEqual(Object.keys(backup), ["version", "exportedAt", "entries", "goals", "theme", "customTropes", "customFandoms", "customShips", "writing"]);
+  assert.deepEqual(parseBackup(backup), { entries: [reading], goals: { 2026: 1000 }, writing: { entries: [writing], goals: { 2026: 100 } }, customTropes: ["Time Loop"], customFandoms: [], customShips: [] });
+});
+
+test("saved fandoms and ships roundtrip without entries and are validated separately", () => {
+  const backup = exportBackup({ entries: [], customFandoms: [" Snow ", "snow"], customShips: [" A & B ", "a & b"] }, { entries: [] });
+  assert.deepEqual(parseBackup(backup).customFandoms, ["Snow"]);
+  assert.deepEqual(parseBackup(backup).customShips, ["A & B"]);
+  for (const invalid of ["one", [1], ["  "], ["a".repeat(161)]]) {
+    assert.throws(() => parseBackup({ ...backup, customShips: invalid }));
+    assert.throws(() => parseBackup({ ...backup, customFandoms: invalid }));
+  }
 });
 
 test("old backups without writing and invalid entries", () => {

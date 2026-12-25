@@ -1,6 +1,6 @@
 services:
   app:
-    image: ghcr.io/lwlp24/ao3-journal:${APP_VERSION:-v0.5.0}
+    image: ghcr.io/lwlp24/ao3-journal:${APP_VERSION:-v0.6.0}
     restart: unless-stopped
     environment:
       DATABASE_URL: ${DATABASE_URL:?DATABASE_URL is required}

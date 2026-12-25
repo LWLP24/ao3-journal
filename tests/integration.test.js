@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { spawn } from "node:child_process";
 import pg from "pg";
+import pkg from "../package.json" with { type: "json" };
 import { hashPassword } from "../src/security.js";
 import { hash } from "../src/security.js";
 
@@ -40,21 +41,24 @@ test("PostgreSQL: authentication, isolation, import and conflict detection", { s
     const homeHtml = await home.text();
     assert.equal(home.status, 200);
     assert.match(home.headers.get("cache-control"), /no-cache, must-revalidate/);
-    assert.match(homeHtml, /style\.css\?v=0\.5\.0/);
-    assert.match(homeHtml, /bootstrap\.js\?v=0\.5\.0/);
-    assert.match(homeHtml, /Version v0\.5\.0/);
+    assert.ok(homeHtml.includes(`style.css?v=${pkg.version}`));
+    assert.ok(homeHtml.includes(`bootstrap.js?v=${pkg.version}`));
+    assert.ok(homeHtml.includes(`Version v${pkg.version}`));
+    for (const id of ["fandoms", "ships"]) assert.ok(homeHtml.includes(`<details id="${id}-section" open>`));
+    assert.ok(homeHtml.includes('<details id="tropes-section">'));
     for (const path of ["/login.html", "/register.html", "/social-register.html", "/confirm.html", "/admin.html"]) {
       const page = await request(path);
       const html = await page.text();
       assert.equal(page.status, 200);
-      assert.match(html, /Version v0\.5\.0/);
+      assert.ok(html.includes(`Version v${pkg.version}`));
       assert.doesNotMatch(html, /__APP_VERSION__/);
     }
     const loginHtml = await (await request("/login.html")).text();
-    assert.match(loginHtml, /login\.js\?v=0\.5\.0/);
-    const bootstrap = await (await request("/bootstrap.js?v=0.5.0")).text();
+    assert.ok(loginHtml.includes(`login.js?v=${pkg.version}`));
+    const bootstrap = await (await request(`/bootstrap.js?v=${pkg.version}`)).text();
     assert.match(bootstrap, /script\.src = `\$\{source\}\?v=\$\{encodeURIComponent\(assetVersion\)\}`/);
-    const writingMetrics = await request("/writing-metrics.js?v=0.5.0");
+    const writingMetrics = await request(`/writing-metrics.js?v=${pkg.version}`);
+    assert.equal((await request(`/christmas.js?v=${pkg.version}`)).status, 200);
     assert.equal(writingMetrics.status, 200);
     assert.match(await writingMetrics.text(), /calculateWritingMetrics/);
     assert.deepEqual((await (await request("/api/auth/providers")).json()).providers, ["google"]);
@@ -74,6 +78,24 @@ test("PostgreSQL: authentication, isolation, import and conflict detection", { s
     assert.equal((await request("/api/ao3/metadata", { method: "POST" })).status, 404);
     assert.equal((await request("/api/admin/users", { headers: { cookie: a } })).status, 200);
     assert.equal((await request("/api/admin/users", { headers: { cookie: b } })).status, 403);
+    const account = async cookie => (await request("/api/me", { headers: { cookie } })).json();
+    const setChristmas = (cookie, enabled) => request("/api/admin/christmas", {
+      method: "PUT", headers: { cookie, "content-type": "application/json" }, body: JSON.stringify({ enabled })
+    });
+    const previous = (await account(a)).christmasEnabled;
+    assert.equal(typeof previous, "boolean");
+    try {
+      assert.equal((await setChristmas("", true)).status, 401);
+      assert.equal((await setChristmas(b, true)).status, 403);
+      assert.equal((await setChristmas(a, "false")).status, 400);
+      assert.equal((await account(b)).christmasEnabled, previous);
+      for (const enabled of [true, false]) {
+        assert.equal((await setChristmas(a, enabled)).status, 200);
+        assert.equal((await account(b)).christmasEnabled, enabled);
+      }
+    } finally {
+      await pool.query("UPDATE site_settings SET christmas_enabled=$1", [previous]);
+    }
     const createUser = (body) => request("/api/admin/users", { method: "POST", headers: { cookie: a, "content-type": "application/json" }, body: JSON.stringify(body) });
     assert.equal((await createUser({ username: createdUsername, email: createdEmail, password })).status, 200);
     await login(createdUsername);
@@ -108,30 +130,48 @@ test("PostgreSQL: authentication, isolation, import and conflict detection", { s
     const link = await request("/auth/google/link", { method: "POST", headers: { cookie: a } });
     assert.equal(new URL((await link.json()).url).hostname, "accounts.google.com");
     const journal = await (await request("/api/journal", { headers: { cookie: a } })).json();
-    const record = { id: "shared-id", date: "2026-03-20", endDate: "2026-03-22", format: "podfic", words: 100, status: "paused", title: "Test", fandom: "", ship: "", author: "", url: "", rating: null, notes: "", tropes: ["Slow Burn"] };
-    const state = { ...journal.reading, entries: [record], customTropes: ["Time Loop"] };
+    const record = { id: "shared-id", date: "2026-03-20", endDate: "2026-03-22", format: "podfic", words: 100, status: "paused", title: "Test", fandom: "Orbit", ship: "Moon/Sun", author: "", url: "", rating: null, notes: "", tropes: ["Slow Burn"] };
+    const state = { ...journal.reading, entries: [record], customTropes: ["Time Loop"], customFandoms: ["Nebula"], customShips: ["April/May"] };
     const update = () => request("/api/journal/reading", { method: "PUT", headers: { cookie: a, "content-type": "application/json" }, body: JSON.stringify(state) });
     assert.equal((await update()).status, 200);
     assert.equal((await update()).status, 409);
     const savedReading = (await (await request("/api/journal", { headers: { cookie: a } })).json()).reading;
     assert.deepEqual(savedReading.entries, [record]);
     assert.deepEqual(savedReading.customTropes, ["Time Loop"]);
-    const writingRecord = { id: "writing-range", date: "2026-03-21", endDate: "2026-03-23", status: "active", words: 150, project: "", fandom: "", chapter: "", notes: "" };
+    assert.deepEqual(savedReading.customFandoms, ["Nebula", "Orbit"]);
+    assert.deepEqual(savedReading.customShips, ["April/May", "Moon/Sun"]);
+    const writingRecord = { id: "writing-range", date: "2026-03-21", endDate: "2026-03-23", status: "active", words: 150, project: "", fandom: "Space", chapter: "", notes: "" };
     const writingUpdate = await request("/api/journal/writing", { method: "PUT", headers: { cookie: a, "content-type": "application/json" }, body: JSON.stringify({ ...journal.writing, entries: [writingRecord] }) });
     assert.equal(writingUpdate.status, 200);
     const accountBackup = await (await request("/api/backup", { headers: { cookie: a } })).json();
     assert.deepEqual(accountBackup.entries, [record]);
     assert.deepEqual(accountBackup.customTropes, ["Time Loop"]);
+    assert.deepEqual(accountBackup.customFandoms, ["Nebula", "Orbit", "Space"]);
+    assert.deepEqual(accountBackup.customShips, ["April/May", "Moon/Sun"]);
+    assert.ok(!Object.hasOwn(accountBackup, "christmasEnabled"));
     assert.deepEqual(accountBackup.writing.entries, [writingRecord]);
-    assert.deepEqual((await (await request("/api/journal", { headers: { cookie: b } })).json()).reading.entries, []);
+    state.revision = savedReading.revision;
+    state.entries = [];
+    state.customFandoms = [];
+    state.customShips = [];
+    assert.equal((await update()).status, 200);
+    const afterDeletion = (await (await request("/api/journal", { headers: { cookie: a } })).json()).reading;
+    assert.deepEqual(afterDeletion.customFandoms, ["Nebula", "Orbit", "Space"]);
+    assert.deepEqual(afterDeletion.customShips, ["April/May", "Moon/Sun"]);
+    const other = (await (await request("/api/journal", { headers: { cookie: b } })).json()).reading;
+    assert.deepEqual(other.entries, []);
+    assert.deepEqual(other.customFandoms, []);
+    assert.deepEqual(other.customShips, []);
     const oldBackup = { version: 1, entries: [record], goals: { 2026: 999 }, customTropes: ["My trope"] };
     const imported = await request("/api/backup/import", { method: "POST", headers: { cookie: b, "content-type": "application/json" }, body: JSON.stringify(oldBackup) });
     assert.deepEqual(await imported.json(), { reading: 1, writing: 0 });
-    const duplicate = await request("/api/backup/import", { method: "POST", headers: { cookie: b, "content-type": "application/json" }, body: JSON.stringify(oldBackup) });
+    const duplicate = await request("/api/backup/import", { method: "POST", headers: { cookie: b, "content-type": "application/json" }, body: JSON.stringify({ ...oldBackup, customFandoms: ["orbit", "Another"], customShips: ["A/B"] }) });
     assert.equal((await duplicate.json()).reading, 0);
     const backup = await (await request("/api/backup", { headers: { cookie: b } })).json();
     assert.deepEqual(backup.entries, [record]);
     assert.deepEqual(backup.customTropes, ["My trope"]);
+    assert.deepEqual(backup.customFandoms, ["Another", "Orbit"]);
+    assert.deepEqual(backup.customShips, ["A/B", "Moon/Sun"]);
     assert.deepEqual(backup.goals, { 2026: 999 });
     assert.deepEqual(backup.writing, { entries: [], goals: {} });
     const disable = await request(`/api/admin/users/${ids[1]}/active`, { method: "POST", headers: { cookie: a, "content-type": "application/json" }, body: JSON.stringify({ active: false }) });

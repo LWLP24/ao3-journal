@@ -15,7 +15,7 @@ Der lokale Login speichert Passwörter mit scrypt und verwendet serverseitige Si
 Voraussetzungen: Docker Compose, ein vorhandenes Docker-Netzwerk für Traefik, DNS für die Domain und eine funktionierende HTTPS-Konfiguration in Traefik.
 
 1. `.env.example` nach `.env` kopieren. Sichere Datenbank-Zugangsdaten setzen und sicherstellen, dass `POSTGRES_PASSWORD` zum Passwort in `DATABASE_URL` passt. Sonderzeichen im URL-Passwort URL-kodieren.
-2. `APP_VERSION` auf das gewünschte veröffentlichte Image setzen (zum Beispiel `v0.5.0`), außerdem `DOMAIN`, `PUBLIC_URL`, `TRAEFIK_NETWORK` und gegebenenfalls `TRAEFIK_ENTRYPOINT` anpassen. `PUBLIC_URL` ist der externe Ursprung ohne Pfad oder abschließenden Slash.
+2. `APP_VERSION` auf das gewünschte veröffentlichte Image setzen (zum Beispiel `v0.6.0`), außerdem `DOMAIN`, `PUBLIC_URL`, `TRAEFIK_NETWORK` und gegebenenfalls `TRAEFIK_ENTRYPOINT` anpassen. `PUBLIC_URL` ist der externe Ursprung ohne Pfad oder abschließenden Slash.
 3. Optional nur die IP bzw. das dedizierte Netz des vertrauenswürdigen Proxys unter `TRUSTED_PROXY` eintragen. Ohne diese Einstellung werden Forwarded-Header nicht für die Client-IP berücksichtigt; das Rate-Limit gilt dann für die Proxy-Adresse insgesamt. Niemals pauschal allen Proxys vertrauen.
 4. `docker compose pull app` und `docker compose up -d` ausführen. Migrationen laufen beim App-Start. Die Datenbank ist nicht über einen Host-Port veröffentlicht.
 5. In Traefik muss der angegebene HTTPS-Entrypoint vorhanden sein und ein Zertifikat bereitgestellt werden. Falls dein Setup einen expliziten Zertifikatsresolver pro Router benötigt, ergänze das entsprechende Router-Label in einer lokalen Compose-Override-Datei.
@@ -65,6 +65,12 @@ docker compose exec -T app npm run user:set-email -- MEIN_BENUTZERNAME admin@exa
 
 Diese CLI-Bestätigung setzt voraus, dass der Serveradministrator den Adressinhaber selbst geprüft hat. Die E-Mail muss zusätzlich in `ADMIN_EMAILS` stehen; das Ändern der Liste erfordert die Neuerstellung des Containers.
 
+### Weihnachtsmodus
+
+Unter **Einstellungen → Administration öffnen → Weihnachtsmodus** können Admins den Schneemann für alle Konten ein- und ausschalten. Der Schalter ist anfangs aus. Die Einstellung bleibt in PostgreSQL gespeichert und gilt beim nächsten Laden des Journals, unabhängig vom Datum.
+
+Auf der Übersicht mit der Maus oder dem Finger durch den Schnee ziehen. So entstehen Kugeln, die beim Rollen über frischen Schnee wachsen. Du kannst mehrere Kugeln ablegen, weiterrollen und links zum Schneemann stapeln. Alternativ eine Kugel antippen oder die Schneedecke mit der Tabulatortaste auswählen und die Leertaste drücken. Nach der vierten Kugel beginnt der Bau von vorn. Die Einstellung „Bewegung reduzieren“ des Geräts schaltet Schneefall und Animationen aus.
+
 ## Externe Anmeldung
 
 Ein Anbieter wird nur angezeigt, wenn beide zugehörigen Zugangsdaten gesetzt sind. Den bestehenden lokalen Account anmelden und den gewünschten Anbieter in **Einstellungen → Anmeldung verknüpfen** zuordnen. Eine automatische Zusammenführung nach E-Mail findet nicht statt.
@@ -83,7 +89,7 @@ Neue Benutzerkonten über externe Anbieter benötigen eine bestätigte E-Mail-Ad
 
 In der bisherigen Anwendung über „Alle Einträge sichern (JSON)“ exportieren und nach der Anmeldung unter „Backup importieren“ importieren. Auch ältere Backups ohne Schreibdaten werden akzeptiert. Einträge mit derselben ID werden je Eintragstyp und Benutzer übersprungen; bestehende Ziele werden nicht überschrieben. Das bisherige Importverhalten übernimmt das im Backup enthaltene Theme nicht. Der Import ist transaktional und verändert die lokalen Browserdaten der Vorlage nicht.
 
-Der Export enthält `version`, `exportedAt`, `entries`, `goals`, `theme`, `customTropes` und `writing` in der bestehenden v1-Struktur, ohne Konto- oder Providerdaten. Der Export enthält alle Jahre des angemeldeten Benutzers.
+Der Export enthält `version`, `exportedAt`, `entries`, `goals`, `theme`, `customTropes`, `customFandoms`, `customShips` und `writing` in der bestehenden v1-Struktur, ohne Konto- oder Providerdaten. Der Export enthält alle Jahre des angemeldeten Benutzers.
 
 Für Lese- und Schreibeinträge kann zusätzlich ein Enddatum angegeben werden; bei Leseeinträgen außerdem das Format „Gelesen“ oder „Podfic“. Ältere Backups bleiben lesbar. Bei Schreibeinträgen mit Zeitraum verteilt die Statistik die Gesamtwortzahl gleichmäßig auf die eingeschlossenen Kalendertage. Schreibtage, Tagesdurchschnitt, Tageshöchstwert und Monatsdiagramm sind für solche Einträge daher Näherungswerte, keine tägliche Messung.
 
@@ -91,7 +97,9 @@ Leseeinträge können als pausiert markiert werden. Schreibsessions haben option
 
 Im Leseformular kann ein AO3-Link gespeichert werden. AO3-Metadaten wie Titel, Autor:in und Wortzahl werden manuell eingetragen.
 
-Leseeinträge können mit mehreren Tropes markiert werden. Eine eingebaute Vorschlagsliste steht allen Konten zur Verfügung; eigene Tropes werden kontobezogen gespeichert und in JSON-Backups übernommen. Die Tropes erscheinen als Badges bei den Einträgen und lassen sich in der Leseliste per Mehrfachauswahl filtern (Treffer enthalten mindestens einen der ausgewählten Tropes).
+Die Bereiche „Fandoms“ und „Ships“ sind bei neuen Leseeinträgen aufgeklappt. Du kannst jeweils einen Namen suchen, auswählen oder selbst hinzufügen. Beim Speichern werden eigene Namen als persönliche Vorschläge übernommen. Alle Jahre eines Kontos teilen sich die Vorschläge, bei Fandoms auch Lese- und Schreibeinträge. Bereits vorhandene Einträge und ältere Backups füllen die Listen automatisch. Die Vorschläge bleiben beim Ändern oder Löschen eines Eintrags erhalten.
+
+Der Bereich „Tropes“ ist bei neuen Leseeinträgen zunächst eingeklappt. Eine eingebaute Vorschlagsliste steht allen Konten zur Verfügung; eigene Tropes werden kontobezogen gespeichert und in JSON-Backups übernommen. Die Tropes erscheinen als Badges bei den Einträgen und lassen sich in der Leseliste per Mehrfachauswahl filtern (Treffer enthalten mindestens einen der ausgewählten Tropes). Wrapped zeigt die sechs häufigsten Tropes des gewählten Jahres mit Namen und Anzahl der Einträge.
 
 Statische Dateien tragen die jeweilige App-Version in ihrer URL, damit Browser nach einem Update kein altes JavaScript oder Stylesheet weiterverwenden. Die Versionsnummer wird außerdem am Seitenende angezeigt.
 

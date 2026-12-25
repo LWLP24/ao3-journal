@@ -6,11 +6,11 @@ const formats = new Set(["read", "podfic"]);
 const writingStatuses = new Set(["active", "finished"]);
 const clean = (value, max) => String(value ?? "").trim().slice(0, max);
 const validWords = n => Number.isSafeInteger(n) && n >= 1 && n <= 1000000000;
-export function cleanTropeNames(value = [], maxCount = 100) {
+function cleanNames(value, maxLength, maxCount = Infinity) {
   if (!Array.isArray(value) || value.length > maxCount) return null;
   const result = [], seen = new Set();
   for (const item of value) {
-    if (typeof item !== "string" || !item.trim() || item.trim().length > 80) return null;
+    if (typeof item !== "string" || !item.trim() || item.trim().length > maxLength) return null;
     const name = item.trim(), key = name.toLocaleLowerCase("de-DE");
     if (!seen.has(key)) {
       result.push(name);
@@ -18,6 +18,13 @@ export function cleanTropeNames(value = [], maxCount = 100) {
     }
   }
   return result;
+}
+export const cleanTropeNames = (value = [], maxCount = 100) => cleanNames(value, 80, maxCount);
+export function cleanSuggestions(value) {
+  const customFandoms = cleanNames(value.customFandoms ?? [], 160);
+  const customShips = cleanNames(value.customShips ?? [], 160);
+  if (!customFandoms || !customShips) throw new Error("Ungültige Fandoms oder Ships");
+  return { customFandoms, customShips };
 }
 const validDate = value => {
   if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
@@ -88,13 +95,14 @@ export function parseBackup(value) {
   }
   const customTropes = cleanTropeNames(value.customTropes ?? [], 50);
   if (!customTropes) throw new Error("Ungültige eigene Tropes");
-  return { entries: reading, goals: cleanGoals(value.goals), writing, customTropes };
+  return { entries: reading, goals: cleanGoals(value.goals), writing, customTropes, ...cleanSuggestions(value) };
 }
 
 export function exportBackup(reading, writing, now = new Date()) {
   return {
     version: 1, exportedAt: now.toISOString(), entries: reading.entries,
     goals: reading.goals, theme: reading.theme, customTropes: reading.customTropes || [],
+    customFandoms: reading.customFandoms || [], customShips: reading.customShips || [],
     writing: { entries: writing.entries, goals: writing.goals }
   };
 }

@@ -28,6 +28,9 @@ async function bootstrap() {
   ]);
   const names = { google: "Google", microsoft: "Microsoft", facebook: "Facebook" };
   if (account.admin) document.querySelector("#admin-link").classList.remove("hidden");
+  if (account.christmasEnabled) {
+    loadScript("/christmas.js").catch(() => console.warn("Weihnachtsmodus konnte nicht geladen werden."));
+  }
   for (const name of available.providers) {
     if (account.providers.includes(name)) continue;
     const button = document.createElement("button");

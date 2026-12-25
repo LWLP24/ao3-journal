@@ -18,8 +18,8 @@ function parseWritingBackup(x){
  const entries=x.entries.map(validWritingRecord);if(entries.some(r=>!r))throw Error("Ungültige Schreibeinträge");
  return {entries,goals:writingCleanGoals(x.goals)};
 }
-function saveWriting(){
- const snapshot=structuredClone(writingState);
+function saveWriting(additions={}){
+ const snapshot=structuredClone({...writingState,...additions});
  writingQueue=writingQueue.then(async()=>{
   if(writingBlocked)return false;
   try{
@@ -63,11 +63,48 @@ function renderWriting(){
   const strongest=wrapped.words?fullMonths[wrapped.topMonth]+" · "+fmt(Math.round(wrapped.months[wrapped.topMonth]))+" Wörter":"–",largest=[...wrappedEntries].sort((a,b)=>b.words-a.words)[0];
   $("writing-wrap-details").innerHTML=detail("Erfasste Kalendertage",fmt(wrapped.days))+detail("Ø Wörter pro erfasstem Tag",wrapped.days?fmt(Math.round(wrapped.words/wrapped.days)):"–")+detail("Aktive Schreibmonate",fmt(wrapped.months.filter(value=>value>0).length))+detail("Stärkster Monat",strongest)+detail("Größte Session",largest?(largest.project||"Ohne Projekttitel")+" · "+fmt(largest.words)+" Wörter":"–")+detail("Meiste Wörter an einem einzelnen erfassten Tag",wrapped.bestDay?fmt(Math.round(wrapped.bestDay))+" Wörter":"–")+detail("Noch bis zum Schreibziel",wrapped.words>=wrappedGoal?"Ziel erreicht":fmt(Math.round(wrappedGoal-wrapped.words))+" Wörter");
 }
-function resetWritingForm(){writingEditing=null;$("writing-form").reset();$("writing-date").value=defaultDate();$("writing-form-title").textContent="Schreiben festhalten";$("writing-edit-context").textContent="";$("writing-edit-context").classList.add("hidden");$("writing-save").textContent="Schreibsession speichern";$("writing-cancel").classList.add("hidden");$("writing-more").open=false}
-function restoreWritingDraft(){$("writing-quick-slot").append($("writing-entry-panel"));resetWritingForm();if(writingQuickDraft){for(const [key,value] of Object.entries(writingQuickDraft.fields)){const field=$("writing-form").elements.namedItem(key);if(field)field.value=value}$("writing-more").open=writingQuickDraft.more;writingQuickDraft=null}}
-function openWritingEntry(r=null){writingQuickDraft={fields:Object.fromEntries(new FormData($("writing-form"))),more:$("writing-more").open};resetWritingForm();$("writing-editor-slot").append($("writing-entry-panel"));writingEditing=r?.id||null;if(r){for(const [field,key] of Object.entries({"written-input":"words","writing-project":"project","writing-date":"date","writing-end-date":"endDate","writing-status":"status","writing-fandom":"fandom","writing-chapter":"chapter","writing-notes":"notes"}))$(field).value=r[key]??"";$("writing-more").open=!!(r.fandom||r.chapter||r.notes);$("writing-form-title").textContent="Schreibsession bearbeiten";$("writing-edit-context").textContent="Du bearbeitest: "+(r.project||"Ohne Projekt");$("writing-edit-context").classList.remove("hidden");$("writing-save").textContent="Änderungen speichern"}else $("writing-form-title").textContent="Neue Schreibsession";$("writing-cancel").textContent=r?"Bearbeiten abbrechen":"Abbrechen";$("writing-cancel").classList.remove("hidden");showView("writing-editor");$("written-input").focus({preventScroll:true})}
+function resetWritingForm(record=null){
+ writingEditing=null;$("writing-form").reset();$("writing-date").value=defaultDate();
+ $("writing-form-title").textContent="Schreiben festhalten";$("writing-edit-context").textContent="";
+ $("writing-edit-context").classList.add("hidden");$("writing-save").textContent="Schreibsession speichern";
+ $("writing-cancel").classList.add("hidden");$("writing-more").open=false;
+ writingFandomPicker.reset(record?.fandom);
+}
+function restoreWritingDraft(){
+ $("writing-quick-slot").append($("writing-entry-panel"));resetWritingForm();
+ if(writingQuickDraft){
+  for(const [key,value] of Object.entries(writingQuickDraft.fields)){const field=$("writing-form").elements.namedItem(key);if(field)field.value=value}
+  $("writing-more").open=writingQuickDraft.more;
+  writingFandomPicker.reset(null,writingQuickDraft.fandom);writingQuickDraft=null;
+ }
+}
+function openWritingEntry(r=null){
+ writingQuickDraft={fields:Object.fromEntries(new FormData($("writing-form"))),more:$("writing-more").open,fandom:writingFandomPicker.draft()};
+ resetWritingForm(r);$("writing-editor-slot").append($("writing-entry-panel"));writingEditing=r?.id||null;
+ if(r){
+  for(const [field,key] of Object.entries({"written-input":"words","writing-project":"project","writing-date":"date","writing-end-date":"endDate","writing-status":"status","writing-chapter":"chapter","writing-notes":"notes"}))$(field).value=r[key]??"";
+  $("writing-more").open=!!(r.chapter||r.notes);
+  $("writing-form-title").textContent="Schreibsession bearbeiten";$("writing-edit-context").textContent="Du bearbeitest: "+(r.project||"Ohne Projekt");
+  $("writing-edit-context").classList.remove("hidden");$("writing-save").textContent="Änderungen speichern";
+ }else $("writing-form-title").textContent="Neue Schreibsession";
+ $("writing-cancel").textContent=r?"Bearbeiten abbrechen":"Abbrechen";$("writing-cancel").classList.remove("hidden");
+ showView("writing-editor");$("written-input").focus({preventScroll:true});
+}
 function editWriting(id){const r=writingState.entries.find(x=>x.id===id);if(r)openWritingEntry(r)}
-$("writing-form").addEventListener("submit",async e=>{e.preventDefault();const f=Object.fromEntries(new FormData(e.target));f.words=Number(f.words);if(f.endDate&&f.endDate<f.date){toast("Das Enddatum darf nicht vor dem Beginn liegen.");return}const r=validWritingRecord({...f,id:writingEditing||uid()});if(!r){toast("Bitte gültige Daten und eine positive ganze Wortanzahl eingeben.");return}if(writingEditing)writingState.entries=writingState.entries.map(x=>x.id===writingEditing?r:x);else writingState.entries.push(r);const ok=await saveWriting();selectedYear=Number(r.date.slice(0,4));addYears();if(ok){if(view==="writing-editor")showView("writing",true,true);else resetWritingForm();if(!editing)$("date").value=defaultDate();render();toast("Gespeichert! ✎ "+fmt(r.words)+" neue Wörter")}else render()});
+$("writing-form").addEventListener("submit",async e=>{
+ e.preventDefault();const f=Object.fromEntries(new FormData(e.target));f.words=Number(f.words);f.fandom=writingFandomPicker.value;
+ if(f.endDate&&f.endDate<f.date){toast("Das Enddatum darf nicht vor dem Beginn liegen.");return}
+ const r=validWritingRecord({...f,id:writingEditing||uid()});
+ if(!r){toast("Bitte gültige Daten und eine positive ganze Wortanzahl eingeben.");return}
+ if(writingEditing)writingState.entries=writingState.entries.map(x=>x.id===writingEditing?r:x);else writingState.entries.push(r);
+ const additions={customFandoms:writingFandomPicker.additions};
+ const ok=await saveWriting(additions);selectedYear=Number(r.date.slice(0,4));addYears();
+ if(ok){
+  updateSuggestions(r,additions);
+  if(view==="writing-editor")showView("writing",true,true);else resetWritingForm();
+  if(!editing)$("date").value=defaultDate();render();toast("Gespeichert! ✎ "+fmt(r.words)+" neue Wörter");
+ }else render();
+});
 $("writing-cancel").addEventListener("click",()=>showView("writing"));
 $("writing-editor-back").addEventListener("click",()=>showView("writing"));
 $("writing-new-entry").addEventListener("click",()=>openWritingEntry());

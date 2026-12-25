@@ -34,15 +34,98 @@ let state={entries:window.initialJournal.reading.entries,goals:window.initialJou
 let readingRevision=window.initialJournal.reading.revision, readingQueue=Promise.resolve(true), readingBlocked=false;
 let selectedYear=new Date().getFullYear(),view="overview",editing=null,toastTimer,storageHealthy=true;
 let quickDraft=null;
-let selectedTropes=[],draftCustomTropes=[...state.customTropes],showAllTropeOptions=true;
 let selectedLibraryTropes=[];
-function renderTropePicker(){
- const query=$("trope-search").value.trim().toLocaleLowerCase("de-DE");
- const options=[...DEFAULT_TROPES,...draftCustomTropes].filter((name,index,list)=>list.findIndex(x=>x.toLocaleLowerCase("de-DE")===name.toLocaleLowerCase("de-DE"))===index).filter(name=>name.toLocaleLowerCase("de-DE").includes(query));
- const visible=query||showAllTropeOptions?options:options.slice(0,24);
- $("trope-options").innerHTML=visible.map(name=>'<button type="button" class="trope-chip" data-trope="'+esc(name)+'" aria-pressed="'+selectedTropes.includes(name)+'">'+esc(name)+'</button>').join("")||'<p class="hint">Keine passenden Tropes gefunden.</p>';
- $("trope-more").classList.toggle("hidden",!!query||options.length<=24);
- $("trope-more").textContent=showAllTropeOptions?"Weniger anzeigen":"Mehr anzeigen";
+const suggestions={
+ customFandoms:window.initialJournal.reading.customFandoms||[],
+ customShips:window.initialJournal.reading.customShips||[]
+};
+const nameKey=name=>name.toLocaleLowerCase("de-DE");
+function uniqueNames(names){
+ const result=new Map();
+ for(const name of names)if(name&&!result.has(nameKey(name)))result.set(nameKey(name),name);
+ return [...result.values()];
+}
+function createPicker(id,{title,customLabel,example,defaults,saved,multiple=false}){
+ const section=$(`${id}s-section`), initiallyOpen=section.open;
+ section.innerHTML=`
+  <summary class="tropes-summary"><span>${title}</span><span id="${id}-count"></span></summary>
+  <label for="${id}-search">${title} suchen</label>
+  <input id="${id}-search" type="search" placeholder="z. B. ${example}" autocomplete="off">
+  <div id="${id}-options" class="trope-options" role="group" aria-label="Verfügbare ${title}"></div>
+  <button type="button" class="linkbtn trope-more hidden" id="${id}-more">Mehr anzeigen</button>
+  <div class="custom-trope">
+   <label for="custom-${id}-input">${customLabel}</label>
+   <div class="custom-trope-row">
+    <input id="custom-${id}-input" maxlength="${multiple?80:160}" autocomplete="off" placeholder="${customLabel}">
+    <button type="button" class="secondary" id="custom-${id}-add">Hinzufügen</button>
+   </div>
+   <p class="hint">Wird beim Speichern dieses Eintrags in deinem Konto hinterlegt.</p>
+  </div>`;
+ const search=$(`${id}-search`), input=$(`custom-${id}-input`), options=$(`${id}-options`), more=$(`${id}-more`);
+ let selected=[],added=[],showAll=multiple;
+ const choices=()=>uniqueNames([...added,...saved(),...defaults,...selected]);
+ function showSelection(){
+  const active=new Set(selected.map(nameKey));
+  $(`${id}-count`).textContent=multiple?(selected.length?`${selected.length} ausgewählt`:""):selected[0]||"";
+  for(const chip of options.querySelectorAll(".trope-chip"))chip.setAttribute("aria-pressed",active.has(nameKey(chip.textContent)));
+ }
+ function render(){
+  const query=nameKey(search.value.trim());
+  const names=choices().filter(name=>nameKey(name).includes(query));
+  const visible=query||showAll?names:names.slice(0,24);
+  options.innerHTML=visible.map(name=>`<button type="button" class="trope-chip" data-${id}="${esc(name)}">${esc(name)}</button>`).join("")||`<p class="hint">Keine passenden ${title} gefunden.</p>`;
+  showSelection();
+  more.classList.toggle("hidden",!!query||names.length<=24);
+  more.textContent=showAll?"Weniger anzeigen":"Mehr anzeigen";
+ }
+ function add(){
+  const value=input.value.trim();
+  if(!value){input.focus();toast("Gib zuerst einen Namen ein.");return}
+  const existing=choices().find(name=>nameKey(name)===nameKey(value));
+  if(!existing){
+   if(multiple&&saved().length+added.length>=50){toast("Du kannst bis zu 50 eigene Tropes speichern.");return}
+   added.unshift(value);
+  }
+  const name=existing||value;
+  selected=multiple?uniqueNames([...selected,name]):[name];
+  input.value=search.value="";render();
+ }
+ search.addEventListener("input",render);
+ search.addEventListener("keydown",event=>{if(event.key==="Enter")event.preventDefault()});
+ options.addEventListener("click",event=>{
+  const button=event.target.closest(".trope-chip");
+  if(!button)return;
+  const name=button.textContent;
+  selected=button.getAttribute("aria-pressed")==="true"
+   ?selected.filter(item=>nameKey(item)!==nameKey(name))
+   :multiple?[...selected,name]:[name];
+  showSelection();
+ });
+ more.addEventListener("click",()=>{showAll=!showAll;render()});
+ $(`custom-${id}-add`).addEventListener("click",add);
+ input.addEventListener("keydown",event=>{if(event.key==="Enter"){event.preventDefault();add()}});
+ return {
+  render,
+  get value(){return multiple?[...selected]:selected[0]||""},
+  get additions(){return [...added]},
+  draft(){return {selected,added,open:section.open,query:search.value,input:input.value,showAll}},
+  reset(value,draft){
+   selected=draft?.selected??(multiple?[...(value||[])]:value?[value]:[]);
+   added=draft?.added??[];showAll=draft?.showAll??multiple;
+   section.open=draft?.open??initiallyOpen;search.value=draft?.query??"";input.value=draft?.input??"";
+   render();
+  }
+ };
+}
+const fandomOptions={title:"Fandoms",customLabel:"Eigenes Fandom",example:"Star Trek",defaults:["Star Trek","Marvel","Harry Potter","DC","Criminal Minds","Glee"],saved:()=>suggestions.customFandoms};
+const fandomPicker=createPicker("fandom",fandomOptions);
+const shipPicker=createPicker("ship",{title:"Ships",customLabel:"Eigenes Ship",example:"Kirk/Spock",defaults:["Spirk","Prongsfoot"],saved:()=>suggestions.customShips});
+const tropePicker=createPicker("trope",{title:"Tropes",customLabel:"Eigener Trope",example:"Slow Burn",defaults:DEFAULT_TROPES,saved:()=>state.customTropes,multiple:true});
+const writingFandomPicker=createPicker("writing-fandom",fandomOptions);
+function updateSuggestions(record,{customFandoms=[],customShips=[]}){
+ suggestions.customFandoms=uniqueNames([...suggestions.customFandoms,...customFandoms,record.fandom]);
+ suggestions.customShips=uniqueNames([...suggestions.customShips,...customShips,record.ship]);
+ fandomPicker.render();writingFandomPicker.render();shipPicker.render();
 }
 function renderLibraryTropeOptions(){
  const query=$("library-trope-search").value.trim().toLocaleLowerCase("de-DE"),counts=new Map();
@@ -55,8 +138,8 @@ function renderLibraryTropeOptions(){
  $("library-trope-options").innerHTML=options.map(item=>'<label class="trope-filter-option"><input type="checkbox" value="'+esc(item.name)+'"'+(selectedLibraryTropes.includes(item.name)?" checked":"")+'><span>'+esc(item.name)+'</span><small>'+fmt(item.count)+'</small></label>').join("")||'<p class="hint">Keine Tropes gefunden.</p>';
  $("library-trope-filter-label").textContent=selectedLibraryTropes.length?(selectedLibraryTropes.length===1?"1 Trope gewählt":selectedLibraryTropes.length+" Tropes gewählt"):"Alle Tropes";
 }
-function saveState(){
- const snapshot=structuredClone(state);
+function saveState(additions={}){
+ const snapshot=structuredClone({...state,...additions});
  readingQueue=readingQueue.then(async()=>{
   if(readingBlocked)return false;
   try{
@@ -88,7 +171,14 @@ function showView(name,scroll=true,discard=false){
   if(!discard&&!confirm("Eintrag verlassen? Nicht gespeicherte Änderungen gehen verloren."))return false;
   if(view==="reading-editor"){
    $("quick-entry-slot").append($("entry-panel"));resetForm();
-   if(quickDraft){for(const [key,value] of Object.entries(quickDraft.fields)){const field=$("entry-form").elements.namedItem(key);if(field)field.value=value}$("more").open=quickDraft.more;selectedTropes=quickDraft.tropes||[];draftCustomTropes=quickDraft.customTropes||[...state.customTropes];renderTropePicker();quickDraft=null}
+   if(quickDraft){
+    for(const [key,value] of Object.entries(quickDraft.fields)){const field=$("entry-form").elements.namedItem(key);if(field)field.value=value}
+    $("more").open=quickDraft.more;
+    fandomPicker.reset(null,quickDraft.fandom);
+    shipPicker.reset(null,quickDraft.ship);
+    tropePicker.reset(null,quickDraft.tropes);
+    quickDraft=null;
+   }
   }else restoreWritingDraft();
  }
  view=name;document.querySelectorAll(".view").forEach(s=>s.classList.toggle("hidden",s.id!==name));
@@ -103,7 +193,11 @@ function detail(label,value){return '<div class="detail-line"><span>'+esc(label)
 function wrappedStat(label,value,note=""){return '<article class="wrapped-stat"><span>'+esc(label)+'</span><strong>'+esc(value)+'</strong>'+(note?'<small>'+esc(note)+'</small>':"")+'</article>'}
 function wrappedBars(items,{kind="words",suffix="Wörter"}={}){
  const max=Math.max(0,...items.map(item=>item.value));
- return items.map(item=>'<div class="wrapped-bar-row"><div class="wrapped-bar-label"><span>'+esc(item.label)+'</span><strong>'+fmt(item.value)+(suffix?" "+esc(suffix):"")+'</strong></div><div class="wrapped-bar-track" role="img" aria-label="'+esc(item.label+": "+fmt(item.value)+(suffix?" "+suffix:""))+'"><span class="wrapped-bar-fill '+esc(kind)+'" style="width:'+Math.round(max?item.value/max*100:0)+'%"></span></div></div>').join("");
+ return items.map(({label,value})=>{
+  const unit=value===1&&suffix==="Einträge"?"Eintrag":suffix;
+  const count=fmt(value)+(unit?" "+unit:"");
+  return '<div class="wrapped-bar-row"><div class="wrapped-bar-label"><span>'+esc(label)+'</span><strong>'+esc(count)+'</strong></div><div class="wrapped-bar-track" role="img" aria-label="'+esc(label+": "+count)+'"><span class="wrapped-bar-fill '+esc(kind)+'" style="width:'+Math.round(max?value/max*100:0)+'%"></span></div></div>';
+ }).join("");
 }
 function streakLength(days){
  let best=0,current=0,previous=null;
@@ -136,8 +230,13 @@ function renderWrapped(list,m,goal){
  $("reading-lengths").innerHTML=wrappedBars(lengthBins,{kind:"reading",suffix:"Einträge"});
  const finished=m.finished,rereads=m.rereads;
  $("reading-length-details").innerHTML=detail("Alle Leseeinträge",fmt(list.length))+detail("Beendete Fics",fmt(finished))+detail("Davon Re-Reads",fmt(rereads))+detail("Wortziel",fmt(goal)+" Wörter")+detail(m.words>=goal?"Ziel übertroffen":"Noch bis zum Ziel",fmt(Math.abs(goal-m.words))+" Wörter");
- const tropeCounts=new Map();for(const record of list)for(const trope of record.tropes||[]){const key=trope.toLocaleLowerCase("de-DE"),item=tropeCounts.get(key)||{name:trope,value:0};item.value++;tropeCounts.set(key,item)}
- const topTropes=[...tropeCounts.values()].sort((a,b)=>b.value-a.value||a.name.localeCompare(b.name,"de")).slice(0,6);
+ const tropeCounts=new Map();
+ for(const record of list)for(const trope of record.tropes||[]){
+  const key=trope.toLocaleLowerCase("de-DE"),item=tropeCounts.get(key)||{label:trope,value:0};
+  item.value++;
+  tropeCounts.set(key,item);
+ }
+ const topTropes=[...tropeCounts.values()].sort((a,b)=>b.value-a.value||a.label.localeCompare(b.label,"de")).slice(0,6);
  $("trope-rank").innerHTML=topTropes.length?wrappedBars(topTropes,{kind:"reading",suffix:"Einträge"}):empty("Noch keine Tropes ausgewählt","Du kannst sie bei neuen und bestehenden Einträgen ergänzen.");
  ranking(list,"fandom","fandom-rank");ranking(list,"ship","ship-rank");ranking(list,"author","author-rank");
  const rated=list.filter(r=>r.rating!==null),avg=rated.length?decimal(rated.reduce((sum,r)=>sum+r.rating,0)/rated.length):"–";
@@ -161,16 +260,45 @@ function render(){
   renderWrapped(list,m,goal);
  if(typeof renderWriting==="function")renderWriting();
 }
-function resetForm(){editing=null;$("entry-form").reset();$("date").value=defaultDate();$("form-title").textContent="Lesen festhalten";$("edit-context").textContent="";$("edit-context").classList.add("hidden");$("save").textContent="Eintrag speichern";$("cancel-edit").classList.add("hidden");$("more").open=false;selectedTropes=[];draftCustomTropes=[...state.customTropes];renderTropePicker()}
-function goEntry(record=null){quickDraft={fields:Object.fromEntries(new FormData($("entry-form"))),more:$("more").open,tropes:[...selectedTropes],customTropes:[...draftCustomTropes]};resetForm();$("reading-editor-slot").append($("entry-panel"));editing=record?.id||null;if(record){for(const [field,key] of Object.entries({"word-input":"words","fic-title":"title","date":"date","end-date":"endDate","format":"format","status":"status","fandom":"fandom","ship":"ship","author":"author","url":"url","rating":"rating","notes":"notes"}))$(field).value=record[key]??"";$("more").open=!!(record.fandom||record.ship||record.author||record.url||record.rating||record.notes);selectedTropes=[...(record.tropes||[])];$("form-title").textContent="Eintrag bearbeiten";$("edit-context").textContent="Du bearbeitest: "+(record.title||"Ohne Titel");$("edit-context").classList.remove("hidden");$("save").textContent="Änderungen speichern"}else $("form-title").textContent="Neuer Leseeintrag";renderTropePicker();$("cancel-edit").textContent=record?"Bearbeiten abbrechen":"Abbrechen";$("cancel-edit").classList.remove("hidden");showView("reading-editor");$("word-input").focus({preventScroll:true})}
+function resetForm(record=null){
+ editing=null;$("entry-form").reset();$("date").value=defaultDate();
+ $("form-title").textContent="Lesen festhalten";$("edit-context").textContent="";$("edit-context").classList.add("hidden");
+ $("save").textContent="Eintrag speichern";$("cancel-edit").classList.add("hidden");
+ $("more").open=false;
+ fandomPicker.reset(record?.fandom);shipPicker.reset(record?.ship);tropePicker.reset(record?.tropes);
+}
+function goEntry(record=null){
+ quickDraft={fields:Object.fromEntries(new FormData($("entry-form"))),more:$("more").open,fandom:fandomPicker.draft(),ship:shipPicker.draft(),tropes:tropePicker.draft()};
+ resetForm(record);$("reading-editor-slot").append($("entry-panel"));editing=record?.id||null;
+ if(record){
+  for(const [field,key] of Object.entries({"word-input":"words","fic-title":"title","date":"date","end-date":"endDate","format":"format","status":"status","author":"author","url":"url","rating":"rating","notes":"notes"}))$(field).value=record[key]??"";
+  $("more").open=!!(record.author||record.rating||record.notes);
+  $("form-title").textContent="Eintrag bearbeiten";$("edit-context").textContent="Du bearbeitest: "+(record.title||"Ohne Titel");
+  $("edit-context").classList.remove("hidden");$("save").textContent="Änderungen speichern";
+ }else $("form-title").textContent="Neuer Leseeintrag";
+ $("cancel-edit").textContent=record?"Bearbeiten abbrechen":"Abbrechen";$("cancel-edit").classList.remove("hidden");
+ showView("reading-editor");$("word-input").focus({preventScroll:true});
+}
 function edit(id){const r=state.entries.find(x=>x.id===id);if(r)goEntry(r)}
-function addCustomTrope(){const value=$("custom-trope-input").value.trim();if(!value){toast("Gib zuerst einen Trope ein.");$("custom-trope-input").focus();return}if(value.length>80){toast("Ein Trope darf höchstens 80 Zeichen lang sein.");return}const all=[...DEFAULT_TROPES,...draftCustomTropes],existing=all.find(name=>name.toLocaleLowerCase("de-DE")===value.toLocaleLowerCase("de-DE"));if(existing){if(!selectedTropes.includes(existing))selectedTropes.push(existing);$("custom-trope-input").value="";renderTropePicker();return}if(draftCustomTropes.length>=50){toast("Du kannst bis zu 50 eigene Tropes speichern.");return}draftCustomTropes.push(value);selectedTropes.push(value);$("custom-trope-input").value="";renderTropePicker()}
-$("trope-search").addEventListener("input",renderTropePicker);
-$("trope-options").addEventListener("click",e=>{const button=e.target.closest("[data-trope]");if(!button)return;const name=button.dataset.trope;selectedTropes=selectedTropes.includes(name)?selectedTropes.filter(item=>item!==name):[...selectedTropes,name];renderTropePicker()});
-$("trope-more").addEventListener("click",()=>{showAllTropeOptions=!showAllTropeOptions;renderTropePicker()});
-$("custom-trope-add").addEventListener("click",addCustomTrope);
-$("custom-trope-input").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();addCustomTrope()}});
-$("entry-form").addEventListener("submit",async e=>{e.preventDefault();const f=Object.fromEntries(new FormData(e.target));f.words=Number(f.words);f.tropes=[...selectedTropes];if(f.url&&!safeUrl(f.url)){toast("Bitte einen gültigen http(s)-Link eingeben.");return}if(f.endDate&&f.endDate<f.date){toast("Das Enddatum darf nicht vor dem Beginn liegen.");return}let record=cleanRecord({...f,id:editing||uid()});if(!record){toast("Bitte gültige Daten und eine positive ganze Wortanzahl eingeben.");return}state.customTropes=[...draftCustomTropes];if(editing)state.entries=state.entries.map(r=>r.id===editing?record:r);else state.entries.push(record);const ok=await saveState();selectedYear=Number(record.date.slice(0,4));addYears();renderLibraryTropeOptions();if(ok){if(view==="reading-editor")showView("library",true,true);else resetForm();render();toast("Gespeichert! ✦ "+fmt(record.words)+" Wörter")}else render()});
+$("entry-form").addEventListener("submit",async e=>{
+ e.preventDefault();const f=Object.fromEntries(new FormData(e.target));f.words=Number(f.words);
+ f.tropes=tropePicker.value;f.fandom=fandomPicker.value;f.ship=shipPicker.value;
+ if(f.url&&!safeUrl(f.url)){toast("Bitte einen gültigen http(s)-Link eingeben.");return}
+ if(f.endDate&&f.endDate<f.date){toast("Das Enddatum darf nicht vor dem Beginn liegen.");return}
+ const record=cleanRecord({...f,id:editing||uid()});
+ if(!record){toast("Bitte gültige Daten und eine positive ganze Wortanzahl eingeben.");return}
+ const customTropes=uniqueNames([...state.customTropes,...tropePicker.additions]);
+ if(customTropes.length>50){toast("Du kannst bis zu 50 eigene Tropes speichern.");return}
+ state.customTropes=customTropes;
+ const additions={customFandoms:fandomPicker.additions,customShips:shipPicker.additions};
+ if(editing)state.entries=state.entries.map(r=>r.id===editing?record:r);else state.entries.push(record);
+ const ok=await saveState(additions);selectedYear=Number(record.date.slice(0,4));addYears();renderLibraryTropeOptions();
+ if(ok){
+  updateSuggestions(record,additions);
+  if(view==="reading-editor")showView("library",true,true);else resetForm();
+  render();toast("Gespeichert! ✦ "+fmt(record.words)+" Wörter");
+ }else render();
+});
  $("library-trope-search").addEventListener("input",renderLibraryTropeOptions);
 $("library-trope-options").addEventListener("change",e=>{const input=e.target.closest('input[type="checkbox"]');if(!input)return;selectedLibraryTropes=[...$("library-trope-options").querySelectorAll('input[type="checkbox"]:checked')].map(option=>option.value);$("library-trope-filter-label").textContent=selectedLibraryTropes.length?(selectedLibraryTropes.length===1?"1 Trope gewählt":selectedLibraryTropes.length+" Tropes gewählt"):"Alle Tropes";render()});
 $("library-trope-clear").addEventListener("click",()=>{selectedLibraryTropes=[];$("library-trope-search").value="";renderLibraryTropeOptions();render()});
@@ -189,7 +317,7 @@ for(const id of ["settings","footer-backup","goal-edit"])$(id).addEventListener(
 document.querySelectorAll("[data-close]").forEach(b=>b.addEventListener("click",()=>$(b.dataset.close).close()));
 $("goal-form").addEventListener("submit",async e=>{e.preventDefault();const n=Number($("goal-input").value);if(!Number.isSafeInteger(n)||n<1||n>1000000000)return;state.goals[selectedYear]=n;const ok=await saveState();render();$("settings-dialog").close();if(ok)toast("Leseziel gespeichert.")});
 function download(content,name,type){const blob=new Blob([content],{type});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000)}
-$("json-export").addEventListener("click",()=>download(JSON.stringify({version:1,exportedAt:new Date().toISOString(),...state,writing:typeof writingBackup==="function"?writingBackup():undefined},null,2),"Juu-journal-backup-"+today()+".json","application/json"));
+$("json-export").addEventListener("click",()=>download(JSON.stringify({version:1,exportedAt:new Date().toISOString(),...state,...suggestions,writing:typeof writingBackup==="function"?writingBackup():undefined},null,2),"Juu-journal-backup-"+today()+".json","application/json"));
 const csvCell=v=>{let s=String(v??"");if(/^[=+\-@\t\r]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"'};
 $("csv-export").addEventListener("click",()=>{const cols=["Datum","Enddatum","Titel","Autor","Wörter","Status","Format","Fandom","Ship","Tropes","Bewertung","Link","Notiz"];const rows=newest(annual()).map(r=>[r.date,r.endDate,r.title,r.author,r.words,statusNames[r.status],formatNames[r.format],r.fandom,r.ship,(r.tropes||[]).join(", "),r.rating,r.url,r.notes]);download("\ufeff"+[cols,...rows].map(row=>row.map(csvCell).join(";")).join("\r\n"),"Juu-Leseliste-"+selectedYear+".csv","text/csv;charset=utf-8")});
 $("import-button").addEventListener("click",()=>$("import-file").click());

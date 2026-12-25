@@ -14,7 +14,46 @@
 <div class="topactions"><button id="theme" class="icon" aria-label="Erscheinungsbild wechseln" title="Erscheinungsbild wechseln">☼</button><button id="settings" class="icon" aria-label="Einstellungen und Backup" title="Einstellungen und Backup">⚙</button></div></div></header>
 <main>
 <section class="pagehead">
-  <div><p class="eyebrow">MY FANFIC YEAR</p><h1 id="page-title">Ein Jahr voller Geschichten.</h1><p id="page-subtitle">Jede gelesene Seite zählt – auch um drei Uhr morgens.</p></div>
+  <div class="page-intro"><p class="eyebrow">MY FANFIC YEAR</p><h1 id="page-title">Ein Jahr voller Geschichten.</h1><p id="page-subtitle">Jede gelesene Seite zählt – auch um drei Uhr morgens.</p></div>
+  <div class="snow-scene" data-stage="1">
+    <div class="snowfall" aria-hidden="true"></div>
+    <svg class="snowman" aria-hidden="true" viewBox="0 0 120 160">
+      <defs>
+        <radialGradient id="snow-light" cx=".35" cy=".25" r=".78">
+          <stop stop-color="#fff"/><stop offset=".7" stop-color="#f3f5ff"/><stop offset="1" stop-color="#cbd3eb"/>
+        </radialGradient>
+        <path id="snow-round" fill="url(#snow-light)" stroke="#b6c2dd" stroke-width=".8" d="M-30 1C-30-16-17-31 0-30S29-17 30 1 17 30 0 30-31 19-30 1Z"/>
+      </defs>
+      <g class="snow-stack">
+        <use href="#snow-round" transform="translate(60 129)"/>
+        <g class="snow-middle">
+          <use href="#snow-round" transform="translate(60 83) scale(.86)"/>
+          <g fill="#4a3b4c"><circle cx="61" cy="85" r="2.8"/><circle cx="60" cy="98" r="2.6"/></g>
+        </g>
+        <g class="snow-top">
+          <path d="M36 94Q22 91 12 74M19 84L8 81M85 94Q99 88 105 69M101 80L112 75" stroke="#996046" stroke-width="3.3" stroke-linecap="round" fill="none"/>
+          <use href="#snow-round" transform="translate(60 39) scale(.78)"/>
+          <g class="snow-face">
+            <g fill="#302436"><circle cx="53" cy="36" r="2.3"/><circle cx="67" cy="36" r="2.3"/></g>
+            <g fill="#ffb5ad" opacity=".8"><ellipse cx="48" cy="42" rx="4" ry="2.5"/><ellipse cx="72" cy="42" rx="4" ry="2.5"/></g>
+            <path class="snow-nose" d="M58 39Q55 43 60 45L77 42Q79 41 76 40L61 38Z" fill="#ef7834"/>
+            <path d="M55 48Q60 52 65 48" stroke="#533f4b" stroke-width="1.7" fill="none" stroke-linecap="round"/>
+          </g>
+          <g class="snow-scarf">
+            <path d="M66 62Q72 82 90 91L98 79Q81 73 78 59Z" fill="#b62942"/>
+            <path d="M84 87L91 76M80 84L87 74" stroke="#ffb8a5" stroke-width="2"/>
+            <path d="M39 54Q59 61 80 54Q86 59 82 67Q59 74 38 66Q34 61 39 54" fill="#dd3f52"/>
+            <path d="M44 56L42 67M49 57L47 68" stroke="#ffb8a5" stroke-width="2"/>
+          </g>
+        </g>
+      </g>
+    </svg>
+    <button type="button" class="snow-bank" aria-label="Schneekugel stapeln">
+      <svg class="snow-drift" viewBox="0 0 1000 24" preserveAspectRatio="none" aria-hidden="true">
+        <path/>
+      </svg>
+    </button>
+  </div>
   <div class="year-control"><label for="year">Jahr</label><select id="year"><option>2025</option><option>2026</option><option selected>2027</option><option>2028</option><option>2029</option><option>2030</option></select></div>
 </section>
 <section id="overview" class="view">
@@ -44,21 +83,10 @@
         <label for="status">Lesestatus</label><select id="status" name="status"><option value="finished">Fic beendet</option><option value="partial">Weitergelesen / angefangen</option><option value="paused">Pausiert</option><option value="reread">Re-Read beendet</option><option value="dnf">Abgebrochen</option></select>
         <label for="format">Format</label><select id="format" name="format"><option value="">Keine Angabe</option><option value="read">Gelesen</option><option value="podfic">Podfic</option></select>
         <p class="hint">Wörter und Lesetag werden dem Beginn zugeordnet; bei einzelnen Lesetagen nur die jeweils neu gelesenen Wörter eintragen.</p>
-        <details id="tropes-section" open>
-          <summary class="tropes-summary"><span>Tropes</span></summary>
-          <p class="hint">Wähle passende Tropes aus. Deine Auswahl wird am Eintrag gespeichert.</p>
-          <label for="trope-search">Tropes suchen</label><input id="trope-search" type="search" placeholder="z. B. Slow Burn" autocomplete="off">
-          <div id="trope-options" class="trope-options" role="group" aria-label="Verfügbare Tropes"></div>
-          <button type="button" class="linkbtn trope-more hidden" id="trope-more">Weniger anzeigen</button>
-          <div class="custom-trope">
-            <label for="custom-trope-input">Eigener Trope</label>
-            <div class="custom-trope-row"><input id="custom-trope-input" maxlength="80" placeholder="Dein eigener Trope"><button type="button" class="secondary" id="custom-trope-add">Hinzufügen</button></div>
-            <p class="hint">Wird beim Speichern dieses Eintrags in deinem Konto hinterlegt.</p>
-          </div>
-        </details>
-        <details id="more"><summary>Fandom, Ship &amp; Bewertung</summary>
-          <label for="fandom">Fandom</label><input id="fandom" name="fandom" list="fandoms" placeholder="z. B. Star Trek" maxlength="160"><datalist id="fandoms"><option>Star Trek</option><option>Marvel</option><option>Harry Potter</option><option>DC</option><option>Criminal Minds</option><option>Glee</option></datalist>
-          <label for="ship">Ship</label><input id="ship" name="ship" list="ships" placeholder="z. B. Kirk/Spock" maxlength="160"><datalist id="ships"><option>Spirk</option><option>Prongsfoot</option></datalist>
+        <details id="fandoms-section" open></details>
+        <details id="ships-section" open></details>
+        <details id="tropes-section"></details>
+        <details id="more"><summary>Autor:in, Bewertung &amp; Notiz</summary>
           <label for="author">Autor:in</label><input id="author" name="author" placeholder="AO3-Username" maxlength="160">
           <label for="rating">Deine Bewertung</label><select id="rating" name="rating"><option value="">Keine Bewertung</option><option value="5">★★★★★ · 5/5</option><option value="4">★★★★ · 4/5</option><option value="3">★★★ · 3/5</option><option value="2">★★ · 2/5</option><option value="1">★ · 1/5</option></select>
           <label for="notes">Notiz / Lieblingsmoment</label><textarea id="notes" name="notes" placeholder="Was bleibt hängen?" maxlength="3000" rows="3"></textarea>
@@ -99,8 +127,8 @@
         <label for="writing-end-date">Enddatum</label><input type="date" id="writing-end-date" name="endDate">
         <label for="writing-status">Status</label><select id="writing-status" name="status"><option value="">Keine Angabe</option><option value="active">In Arbeit</option><option value="finished">Abgeschlossen</option></select>
         <p class="hint">Bei Zeiträumen verteilt die Statistik die Gesamtwortzahl gleichmäßig auf die eingeschlossenen Kalendertage. Das ist ein Näherungswert, keine tägliche Messung.</p>
-        <details id="writing-more"><summary>Fandom, Kapitel &amp; Notiz</summary>
-          <label for="writing-fandom">Fandom</label><input id="writing-fandom" name="fandom" list="fandoms" placeholder="z. B. Star Trek" maxlength="160">
+        <details id="writing-fandoms-section"></details>
+        <details id="writing-more"><summary>Kapitel &amp; Notiz</summary>
           <label for="writing-chapter">Kapitel / Szene</label><input id="writing-chapter" name="chapter" placeholder="z. B. Kapitel 3" maxlength="160">
           <label for="writing-notes">Notiz</label><textarea id="writing-notes" name="notes" placeholder="Was hast du heute geschrieben?" maxlength="3000" rows="3"></textarea>
         </details>

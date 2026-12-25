@@ -1,5 +1,37 @@
 "use strict";
 const message = document.querySelector("#message");
+const christmasSwitch = document.querySelector("#christmas-enabled");
+const christmasStatus = document.querySelector("#christmas-status");
+
+async function loadChristmasSetting() {
+  const response = await fetch("/api/me");
+  if (!response.ok) throw new Error();
+  const account = await response.json();
+  if (!account.admin || typeof account.christmasEnabled !== "boolean") return;
+  christmasSwitch.checked = account.christmasEnabled;
+  christmasSwitch.disabled = false;
+}
+
+christmasSwitch.addEventListener("change", async () => {
+  const enabled = christmasSwitch.checked;
+  christmasSwitch.disabled = true;
+  christmasStatus.textContent = "Wird gespeichert …";
+  try {
+    const response = await fetch("/api/admin/christmas", {
+      method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ enabled })
+    });
+    if (!response.ok) throw new Error();
+    christmasStatus.textContent = enabled ? "Weihnachtsmodus aktiviert." : "Weihnachtsmodus deaktiviert.";
+  } catch {
+    christmasSwitch.checked = !enabled;
+    christmasStatus.textContent = "Änderung fehlgeschlagen. Bitte lade die Seite neu.";
+  } finally {
+    christmasSwitch.disabled = false;
+  }
+});
+
+loadChristmasSetting().catch(() => { christmasStatus.textContent = "Einstellung konnte nicht geladen werden."; });
+
 async function loadUsers() {
   const response = await fetch("/api/admin/users");
   if (response.status === 401) { location.href = "/login.html"; return; }

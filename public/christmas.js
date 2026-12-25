@@ -224,5 +224,4 @@
     nose.setAttribute("transform", `translate(60 41) scale(${direction} 1) translate(-60 -41)`);
   });
 
-  scene.closest(".pagehead").classList.add("snowy");
 })();

@@ -1,6 +1,6 @@
 {
   "name": "ao3-journal",
-  "version": "0.6.0",
+  "version": "0.7.0-dev",
   "private": true,
   "type": "module",
   "engines": {

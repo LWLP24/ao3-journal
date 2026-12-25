@@ -58,7 +58,9 @@ test("PostgreSQL: authentication, isolation, import and conflict detection", { s
     const bootstrap = await (await request(`/bootstrap.js?v=${pkg.version}`)).text();
     assert.match(bootstrap, /script\.src = `\$\{source\}\?v=\$\{encodeURIComponent\(assetVersion\)\}`/);
     const writingMetrics = await request(`/writing-metrics.js?v=${pkg.version}`);
-    assert.equal((await request(`/christmas.js?v=${pkg.version}`)).status, 200);
+    for (const script of ["christmas", "seasons", "season-art"]) {
+      assert.equal((await request(`/${script}.js?v=${pkg.version}`)).status, 200);
+    }
     assert.equal(writingMetrics.status, 200);
     assert.match(await writingMetrics.text(), /calculateWritingMetrics/);
     assert.deepEqual((await (await request("/api/auth/providers")).json()).providers, ["google"]);
@@ -79,22 +81,25 @@ test("PostgreSQL: authentication, isolation, import and conflict detection", { s
     assert.equal((await request("/api/admin/users", { headers: { cookie: a } })).status, 200);
     assert.equal((await request("/api/admin/users", { headers: { cookie: b } })).status, 403);
     const account = async cookie => (await request("/api/me", { headers: { cookie } })).json();
-    const setChristmas = (cookie, enabled) => request("/api/admin/christmas", {
-      method: "PUT", headers: { cookie, "content-type": "application/json" }, body: JSON.stringify({ enabled })
+    const setSeason = (cookie, mode) => request("/api/admin/season", {
+      method: "PUT", headers: { cookie, "content-type": "application/json" }, body: JSON.stringify({ mode })
     });
-    const previous = (await account(a)).christmasEnabled;
-    assert.equal(typeof previous, "boolean");
+    const previous = (await account(a)).seasonMode;
+    const modes = ["spring", "summer", "autumn", "winter", "auto", "off"];
+    assert.ok(modes.includes(previous));
     try {
-      assert.equal((await setChristmas("", true)).status, 401);
-      assert.equal((await setChristmas(b, true)).status, 403);
-      assert.equal((await setChristmas(a, "false")).status, 400);
-      assert.equal((await account(b)).christmasEnabled, previous);
-      for (const enabled of [true, false]) {
-        assert.equal((await setChristmas(a, enabled)).status, 200);
-        assert.equal((await account(b)).christmasEnabled, enabled);
+      assert.equal((await setSeason("", "winter")).status, 401);
+      assert.equal((await setSeason(b, "summer")).status, 403);
+      for (const invalid of [true, "fall", "", null, ["spring"]]) {
+        assert.equal((await setSeason(a, invalid)).status, 400);
+      }
+      assert.equal((await account(b)).seasonMode, previous);
+      for (const mode of modes) {
+        assert.equal((await setSeason(a, mode)).status, 200);
+        assert.equal((await account(b)).seasonMode, mode);
       }
     } finally {
-      await pool.query("UPDATE site_settings SET christmas_enabled=$1", [previous]);
+      await pool.query("UPDATE site_settings SET season_mode=$1, christmas_enabled=($1='winter')", [previous]);
     }
     const createUser = (body) => request("/api/admin/users", { method: "POST", headers: { cookie: a, "content-type": "application/json" }, body: JSON.stringify(body) });
     assert.equal((await createUser({ username: createdUsername, email: createdEmail, password })).status, 200);
@@ -148,7 +153,7 @@ test("PostgreSQL: authentication, isolation, import and conflict detection", { s
     assert.deepEqual(accountBackup.customTropes, ["Time Loop"]);
     assert.deepEqual(accountBackup.customFandoms, ["Nebula", "Orbit", "Space"]);
     assert.deepEqual(accountBackup.customShips, ["April/May", "Moon/Sun"]);
-    assert.ok(!Object.hasOwn(accountBackup, "christmasEnabled"));
+    assert.ok(!Object.hasOwn(accountBackup, "seasonMode"));
     assert.deepEqual(accountBackup.writing.entries, [writingRecord]);
     state.revision = savedReading.revision;
     state.entries = [];

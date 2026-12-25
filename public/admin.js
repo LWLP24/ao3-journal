@@ -1,36 +1,58 @@
 "use strict";
 const message = document.querySelector("#message");
-const christmasSwitch = document.querySelector("#christmas-enabled");
-const christmasStatus = document.querySelector("#christmas-status");
+const seasons = document.querySelector("#season-options");
+const seasonStatus = document.querySelector("#season-status");
+const seasonDescriptions = {
+  off: "Keine Animation auf der Übersicht.",
+  spring: "Ein Schmetterling lässt die Wiese aufblühen.",
+  summer: "Ein kleines Segelboot fährt über die Wellen.",
+  autumn: "Ein Drachen fliegt durch den Herbstwind.",
+  winter: "Aus Schneekugeln entsteht ein Schneemann."
+};
+let savedMode, resolveSeason;
 
-async function loadChristmasSetting() {
+function describeSeason() {
+  if (savedMode !== "auto") return seasonDescriptions[savedMode];
+  const active = resolveSeason(savedMode);
+  const title = seasons.querySelector(`[value="${active}"]`).parentElement.textContent.trim();
+  return `Aktuell: ${title}. Automatischer Wechsel am 1. März, Juni, September und Dezember nach lokalem Datum.`;
+}
+
+async function loadSeasonSetting() {
   const response = await fetch("/api/me");
   if (!response.ok) throw new Error();
   const account = await response.json();
-  if (!account.admin || typeof account.christmasEnabled !== "boolean") return;
-  christmasSwitch.checked = account.christmasEnabled;
-  christmasSwitch.disabled = false;
+  if (!account.admin) return;
+  const version = document.querySelector('meta[name="app-version"]').content;
+  ({ resolveSeason } = await import(`/seasons.js?v=${encodeURIComponent(version)}`));
+  savedMode = account.seasonMode;
+  seasons.querySelector(`[value="${savedMode}"]`).checked = true;
+  seasonStatus.textContent = describeSeason();
+  seasons.disabled = false;
 }
 
-christmasSwitch.addEventListener("change", async () => {
-  const enabled = christmasSwitch.checked;
-  christmasSwitch.disabled = true;
-  christmasStatus.textContent = "Wird gespeichert …";
+seasons.addEventListener("change", async event => {
+  const mode = event.target.value;
+  const keepFocus = event.target.matches(":focus-visible");
+  seasons.disabled = true;
+  seasonStatus.textContent = "Wird gespeichert …";
   try {
-    const response = await fetch("/api/admin/christmas", {
-      method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ enabled })
+    const response = await fetch("/api/admin/season", {
+      method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ mode })
     });
     if (!response.ok) throw new Error();
-    christmasStatus.textContent = enabled ? "Weihnachtsmodus aktiviert." : "Weihnachtsmodus deaktiviert.";
+    savedMode = mode;
+    seasonStatus.textContent = `Gespeichert. ${describeSeason()}`;
   } catch {
-    christmasSwitch.checked = !enabled;
-    christmasStatus.textContent = "Änderung fehlgeschlagen. Bitte lade die Seite neu.";
+    seasons.querySelector(`[value="${savedMode}"]`).checked = true;
+    seasonStatus.textContent = "Änderung fehlgeschlagen. Bitte lade die Seite neu.";
   } finally {
-    christmasSwitch.disabled = false;
+    seasons.disabled = false;
+    if (keepFocus) seasons.querySelector(":checked").focus();
   }
 });
 
-loadChristmasSetting().catch(() => { christmasStatus.textContent = "Einstellung konnte nicht geladen werden."; });
+loadSeasonSetting().catch(() => { seasonStatus.textContent = "Einstellung konnte nicht geladen werden."; });
 
 async function loadUsers() {
   const response = await fetch("/api/admin/users");

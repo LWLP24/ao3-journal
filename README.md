@@ -65,11 +65,18 @@ docker compose exec -T app npm run user:set-email -- MEIN_BENUTZERNAME admin@exa
 
 Diese CLI-Bestätigung setzt voraus, dass der Serveradministrator den Adressinhaber selbst geprüft hat. Die E-Mail muss zusätzlich in `ADMIN_EMAILS` stehen; das Ändern der Liste erfordert die Neuerstellung des Containers.
 
-### Weihnachtsmodus
+### Jahreszeiten (Entwicklungsversion)
 
-Unter **Einstellungen → Administration öffnen → Weihnachtsmodus** können Admins den Schneemann für alle Konten ein- und ausschalten. Der Schalter ist anfangs aus. Die Einstellung bleibt in PostgreSQL gespeichert und gilt beim nächsten Laden des Journals, unabhängig vom Datum.
+Unter **Einstellungen → Administration öffnen → Jahreszeiten** wählen Admins die interaktive Szene für die Übersicht. **Aus** ist die Voreinstellung. War der Weihnachtsmodus beim Update aktiv, bleibt **Winter** ausgewählt. Die Einstellung wird in PostgreSQL gespeichert und gilt für alle Konten beim nächsten Laden des Journals.
 
-Auf der Übersicht mit der Maus oder dem Finger durch den Schnee ziehen. So entstehen Kugeln, die beim Rollen über frischen Schnee wachsen. Du kannst mehrere Kugeln ablegen, weiterrollen und links zum Schneemann stapeln. Alternativ eine Kugel antippen oder die Schneedecke mit der Tabulatortaste auswählen und die Leertaste drücken. Nach der vierten Kugel beginnt der Bau von vorn. Die Einstellung „Bewegung reduzieren“ des Geräts schaltet Schneefall und Animationen aus.
+**Automatisch** verwendet das lokale Datum des Geräts und die meteorologischen Jahreszeiten der Nordhalbkugel. Der Wechsel erfolgt am 1. März, 1. Juni, 1. September und 1. Dezember, auch bei geöffnetem Journal. Das im Journal ausgewählte Lesejahr spielt dabei keine Rolle.
+
+- **Frühling:** Den Schmetterling über die Wiese ziehen oder auf eine freie Stelle tippen, um Blumen wachsen zu lassen.
+- **Sommer:** Das Segelboot ziehen oder auf das Wasser tippen. Das Boot folgt dem Ziel und kleine Fische springen aus dem Wasser.
+- **Herbst:** Den Drachen ziehen und loslassen. Windböen bewegen Blätter, Drachen und Schleifen.
+- **Winter:** Durch den Schnee ziehen, um mehrere Kugeln zu rollen und links zum Schneemann zu stapeln. Nach der vierten Kugel beginnt der Bau von vorn.
+
+Mit Tab lässt sich die Szene auswählen. Die Pfeiltasten bewegen Schmetterling, Boot und Drachen. Die Leertaste löst die jeweilige Aktion aus und stapelt im Winter eine Kugel. Die Szenen berücksichtigen die Einstellung „Bewegung reduzieren“ des Geräts.
 
 ## Externe Anmeldung
 

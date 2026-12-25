@@ -75,12 +75,12 @@ app.get("/api/me", async (req, reply) => {
   const identities = await pool.query("SELECT provider FROM identities WHERE user_id=$1 ORDER BY provider", [user]);
   const { rows: [account] } = await pool.query(`
     SELECT username, email, email_verified, active, password_hash IS NOT NULL AS local,
-           (SELECT christmas_enabled FROM site_settings) AS christmas_enabled
+           (SELECT season_mode FROM site_settings) AS season_mode
     FROM users WHERE id=$1`, [user]);
   return {
     username: account.username, email: account.email, local: account.local,
     admin: isAdmin(account), providers: identities.rows.map(r => r.provider),
-    christmasEnabled: account.christmas_enabled
+    seasonMode: account.season_mode
   };
 });
 app.post("/api/login", async (req, reply) => {
@@ -165,12 +165,15 @@ async function requireAdmin(req, reply) {
   if (!isAdmin(account)) { reply.code(403).send({ error: "Keine Berechtigung" }); return null; }
   return user;
 }
-app.put("/api/admin/christmas", async (req, reply) => {
+app.put("/api/admin/season", async (req, reply) => {
   if (!await requireAdmin(req, reply)) return;
-  const enabled = req.body?.enabled;
-  if (typeof enabled !== "boolean") return reply.code(400).send({ error: "Ungültige Einstellung" });
-  await pool.query("UPDATE site_settings SET christmas_enabled=$1", [enabled]);
-  return { christmasEnabled: enabled };
+  const mode = req.body?.mode;
+  if (!["off", "auto", "spring", "summer", "autumn", "winter"].includes(mode)) {
+    return reply.code(400).send({ error: "Ungültige Jahreszeit" });
+  }
+  // Keep the switch usable if the previous image is started again.
+  await pool.query("UPDATE site_settings SET season_mode=$1, christmas_enabled=($1='winter')", [mode]);
+  return { seasonMode: mode };
 });
 app.get("/api/admin/users", async (req, reply) => {
   if (!await requireAdmin(req, reply)) return;
@@ -248,6 +251,8 @@ const staticFiles = {
   "/admin.js": ["admin.js", "text/javascript; charset=utf-8"],
   "/bootstrap.js": ["bootstrap.js", "text/javascript; charset=utf-8"],
   "/christmas.js": ["christmas.js", "text/javascript; charset=utf-8"],
+  "/seasons.js": ["seasons.js", "text/javascript; charset=utf-8"],
+  "/season-art.js": ["season-art.js", "text/javascript; charset=utf-8"],
   "/app.js": ["app.js", "text/javascript; charset=utf-8"],
   "/writing-metrics.js": ["writing-metrics.js", "text/javascript; charset=utf-8"],
   "/writing.js": ["writing.js", "text/javascript; charset=utf-8"],

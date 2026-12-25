@@ -28,8 +28,10 @@ async function bootstrap() {
   ]);
   const names = { google: "Google", microsoft: "Microsoft", facebook: "Facebook" };
   if (account.admin) document.querySelector("#admin-link").classList.remove("hidden");
-  if (account.christmasEnabled) {
-    loadScript("/christmas.js").catch(() => console.warn("Weihnachtsmodus konnte nicht geladen werden."));
+  if (account.seasonMode && account.seasonMode !== "off") {
+    import(`/seasons.js?v=${encodeURIComponent(assetVersion)}`)
+      .then(({ startSeasons }) => startSeasons(account.seasonMode))
+      .catch(() => console.warn("Jahreszeiten konnten nicht geladen werden."));
   }
   for (const name of available.providers) {
     if (account.providers.includes(name)) continue;

@@ -157,24 +157,41 @@ body.versioned-page>.app-version-footer{width:100%;max-width:1220px;margin:auto 
 }
 @media(max-width:350px){.brand{font-size:17px;gap:7px}.brand small{font-size:9px;letter-spacing:1px}}
 
-.christmas-setting{display:flex;align-items:center;justify-content:space-between;gap:18px;margin-bottom:20px}
-.christmas-setting label{font:inherit;margin:0;cursor:pointer}
-.christmas-setting p{margin:6px 0 0;color:var(--muted);font-size:14px}
-.christmas-setting #christmas-status:not(:empty){color:var(--accent)}
-#christmas-enabled{appearance:none;flex:none;width:54px;min-height:32px;padding:3px;border-radius:20px;cursor:pointer}
-#christmas-enabled::before{content:"";display:block;width:24px;height:24px;border-radius:50%;background:var(--muted)}
-#christmas-enabled:checked{background:var(--accent)}
-#christmas-enabled:checked::before{transform:translateX(22px);background:var(--bg)}
-#christmas-enabled:disabled{opacity:.6;cursor:wait}
-#christmas-enabled:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.season-setting{margin-bottom:20px}
+.season-setting p{margin:6px 0 0;color:var(--muted);font-size:14px}
+#season-status{color:var(--accent);min-height:1.5em}
+#season-options{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin:18px 0 12px;border:0;padding:0;min-width:0}
+#season-options label{position:relative;display:grid;justify-items:center;gap:6px;margin:0;padding:14px 3px 11px;background:var(--field);border-radius:12px;border:1px solid var(--border);cursor:pointer}
+#season-options input{position:absolute;inset:0;opacity:0;margin:0;height:100%;cursor:pointer}
+#season-options label:hover,#season-options label:has(:checked){border-color:var(--accent)}
+#season-options label:has(:checked){color:var(--accent);background:color-mix(in srgb,var(--accent) 15%,var(--field))}
+#season-options label:has(:focus-visible){outline:2px solid var(--accent);outline-offset:3px}
+#season-options:disabled{opacity:.65}
+#season-options svg{width:38px;fill:none;stroke:#492f42;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+#season-options label:is(:first-child,:nth-child(2)) svg{stroke:currentColor}
+#season-options label:last-child svg{stroke:#b4d7f0;stroke-width:2}
+@media(max-width:800px){#season-options{grid-template-columns:repeat(3,1fr)}}
+@media(max-width:440px){#season-options{grid-template-columns:repeat(2,1fr)}}
 
-/* Snow rests on the top edge of the overview cards. */
-.snow-scene{display:none}
-.pagehead.snowy:has(+ #overview:not(.hidden)){
+/* All four scenes share the same space along the top edge of the overview cards. */
+.snow-scene,.season-play{display:none}
+.pagehead[data-season]:has(+ #overview:not(.hidden)){
  position:relative;margin-bottom:0;padding:0 0 74px clamp(130px,15%,175px);
 }
-.pagehead.snowy:has(+ #overview:not(.hidden)) .snow-scene{
+.pagehead[data-season]:has(+ #overview:not(.hidden)) .year-control{z-index:3}
+.pagehead[data-season=winter]:has(+ #overview:not(.hidden)) .snow-scene,
+.pagehead[data-season]:has(+ #overview:not(.hidden)) .season-play{
  display:block;position:absolute;inset:0;pointer-events:none;isolation:isolate;
+}
+.season-play{border:0;background:none;width:100%;height:100%;padding:0;user-select:none;-webkit-tap-highlight-color:transparent}
+.season-play canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.season-play .grip,.season-play .shore{position:absolute;pointer-events:auto;touch-action:none;cursor:pointer}
+.season-play .shore{bottom:0;left:0;width:100%;height:68px}
+.season-play .grip{top:0;left:0;width:68px;height:64px;border-radius:48%;cursor:grab}
+.season-play.dragging .grip{cursor:grabbing}
+.season-play:focus-visible{outline:none}
+.season-play:focus-visible .grip{outline:2px dashed var(--accent)}
+.snow-scene{
  --snow:#f1f4ff;--snow-edge:#b5c3de;--flake:#f7f8ff;
 }
 html[data-theme=light] .snow-scene{--flake:#8399c3;--snow:#e3edff;--snow-edge:#a8b7d0}
@@ -198,10 +215,10 @@ html[data-theme=light] .snow-scene{--flake:#8399c3;--snow:#e3edff;--snow-edge:#a
 .snow-bank.busy .snowball::before,.snow-bank.busy .snowball::after{display:none}
 .snow-puff{background:var(--snow);border:1px solid var(--snow-edge)}
 @media(max-width:650px){
- .pagehead.snowy:has(+ #overview:not(.hidden)){padding-left:0}
- .pagehead.snowy:has(+ #overview:not(.hidden)) .year-control{position:absolute;top:0;right:0}
- .pagehead.snowy:has(+ #overview:not(.hidden)) h1{margin-right:94px;min-height:60px}
- .pagehead.snowy:has(+ #overview:not(.hidden)) #page-subtitle{padding-left:96px}
+ .pagehead[data-season]:has(+ #overview:not(.hidden)){padding-left:0}
+ .pagehead[data-season]:has(+ #overview:not(.hidden)) .year-control{position:absolute;top:0;right:0}
+ .pagehead[data-season]:has(+ #overview:not(.hidden)) h1{margin-right:94px;min-height:60px}
+ .pagehead[data-season]:has(+ #overview:not(.hidden)) #page-subtitle{padding-left:96px}
  .snowman{height:122px;width:92px;left:47px}
 }
 @media(prefers-reduced-motion:reduce){.snowfall{display:none}}
